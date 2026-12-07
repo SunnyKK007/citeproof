@@ -1,0 +1,4 @@
+1. Knowler WC, Barrett-Connor E, Fowler SE, et al. Reduction in the incidence of type 2 diabetes with lifestyle intervention or metformin. N Engl J Med. 2002;346(6):393-403.
+2. Jumper J, Evans R, Pritzel A, et al. Highly accurate protein structure prediction with AlphaFold. Nature. 2020;596(7873):600-609.
+3. Sharma P, Gupta R. Quantum lncRNA oscillators regulate zebrafish circadian insulin release. Cell Metab. 2023;35(4):812-829.
+4. Wakefield AJ, Murch SH, Anthony A, et al. Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children. Lancet. 1998;351(9103):637-641.

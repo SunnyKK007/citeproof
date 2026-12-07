@@ -1,0 +1,35 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * *"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[dev,api]"
+      - run: ruff check .
+      - run: mypy src
+      - run: pytest -q
+  live:
+    # Real-API checks run nightly so pull requests never depend on upstream uptime.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - run: pytest -q -m live -o addopts=""
+        env:
+          NCBI_API_KEY: ${{ secrets.NCBI_API_KEY }}
+          CITEPROOF_MAILTO: ${{ secrets.CITEPROOF_MAILTO }}

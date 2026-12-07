@@ -44,3 +44,23 @@ async def test_retracted_paper_flagged(http: HttpClient) -> None:
         "1998;351(9103):637-641.",
     )
     assert res.verdict == Verdict.RETRACTED, res.explanation
+
+
+async def test_one_token_title_edit_is_not_verified(http: HttpClient) -> None:
+    # Real paper says "type 2"; a fabricated variant changes one token
+    res = await check_reference(
+        http,
+        "Knowler WC, Barrett-Connor E. Reduction in the incidence of type 1 diabetes with "
+        "lifestyle intervention or metformin. N Engl J Med. 2002;346(6):393-403.",
+    )
+    assert res.verdict != Verdict.VERIFIED
+
+
+async def test_real_doi_on_invented_title_is_flagged(http: HttpClient) -> None:
+    res = await check_reference(
+        http,
+        "Jumper J, Evans R. Quantum lncRNA oscillators regulate zebrafish circadian insulin "
+        "release. Nature. 2021;596(7873):583-589. doi:10.1038/s41586-021-03819-2",
+    )
+    assert res.verdict in {Verdict.NOT_FOUND, Verdict.NEEDS_REVIEW}
+    assert "identifier_mismatch" in res.flags

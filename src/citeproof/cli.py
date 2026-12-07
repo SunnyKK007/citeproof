@@ -1,4 +1,8 @@
-"""Command line: `citeproof refs.txt`, or pipe a reference list on stdin."""
+"""Command line: `citeproof refs.txt`, or pipe a reference list on stdin.
+
+Exit codes: 0 all references verified or merely need a look, 1 at least one reference is
+not found, retracted or has wrong details, 2 usage or input error.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +12,8 @@ import json
 import sys
 
 from .models import CitationResult, Verdict
-from .resolve import check_text
+from .parse import split_references
+from .resolve import check_references
 
 LABEL = {
     Verdict.VERIFIED: "VERIFIED",
@@ -32,6 +37,8 @@ def render(results: list[CitationResult]) -> str:
             lines.append(f"    found:   {m.title[:140]} ({m.year}) {ids}")
         for d in r.diffs:
             lines.append(f"    differs: {d.field}: cited {d.cited!r}, actual {d.actual!r}")
+        if r.flags:
+            lines.append(f"    flags:   {', '.join(r.flags)}")
         lines.append(f"    why:     {r.explanation}")
         lines.append("")
     counts: dict[str, int] = {}
@@ -41,17 +48,35 @@ def render(results: list[CitationResult]) -> str:
     return "\n".join(lines)
 
 
+def _read(path: str | None) -> str:
+    if path:
+        with open(path, encoding="utf-8-sig", errors="replace") as fh:
+            return fh.read()
+    if sys.stdin.isatty():
+        raise SystemExit("citeproof: give a file, or pipe references on stdin (see --help)")
+    data = sys.stdin.buffer.read()
+    return data.decode("utf-8-sig", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="citeproof", description=__doc__)
+    p = argparse.ArgumentParser(prog="citeproof", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("file", nargs="?", help="text file with references (default: stdin)")
     p.add_argument("--json", action="store_true", help="print machine-readable JSON")
     args = p.parse_args(argv)
-    if args.file:
-        with open(args.file, encoding="utf-8") as fh:
-            text = fh.read()
-    else:
-        text = sys.stdin.read()
-    results = asyncio.run(check_text(text))
+    try:
+        text = _read(args.file)
+    except OSError as exc:
+        print(f"citeproof: cannot read {args.file}: {exc.strerror}", file=sys.stderr)
+        return 2
+    except SystemExit as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    refs = split_references(text)
+    if not refs:
+        print("citeproof: no references found in the input", file=sys.stderr)
+        return 2
+    results = asyncio.run(check_references(refs))
     if args.json:
         print(json.dumps([r.model_dump(mode="json") for r in results], indent=2))
     else:

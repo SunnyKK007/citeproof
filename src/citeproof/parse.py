@@ -1,90 +1,243 @@
 """Turn pasted text into individual references and pull out structured fields.
 
-The parser is deliberately heuristic: it only needs to be good enough to build search
-queries. The resolver does the real matching by searching upstream sources with the raw
-string and re-scoring candidates (Crossref's "search, then validate" approach).
+The parser is heuristic: it only needs to be good enough to build search queries and to
+validate candidates. The resolver also searches Crossref with the raw string (Crossref's
+"search, then validate" approach), so a parse miss rarely loses the paper.
+Covered styles: Vancouver/ICMJE, AMA, APA 7, Harvard, Nature/Cell, Chicago and IEEE.
+Regression set: tests/fixtures/parse_stress.py.
 """
 
 from __future__ import annotations
 
 import re
+from urllib.parse import unquote
 
 from .models import ParsedReference
 
-DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"<>]+)", re.IGNORECASE)
+# allow < > ( ) inside DOIs (SICI DOIs); trailing junk is trimmed in _clean_doi.
+DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"]+)", re.IGNORECASE)
 PMID_RE = re.compile(r"\bPMID:?\s*(\d{1,9})\b", re.IGNORECASE)
 PMCID_RE = re.compile(r"\b(PMC\d{4,9})\b", re.IGNORECASE)
-YEAR_RE = re.compile(r"\b(19[5-9]\d|20[0-4]\d)\b")
-# Vancouver style: 2020;12(3):45-67  or  2020 Jan;12:e123
-VOL_PAGE_RE = re.compile(r"\b(?:19|20)\d{2}[^;:]{0,20};\s*(\d+)\s*(?:\([^)]*\))?\s*:\s*([eE]?\d+)")
-# APA style: Journal, 12(3), 45-67.
-APA_VOL_PAGE_RE = re.compile(r",\s*(\d+)\s*(?:\([^)]*\))?\s*,\s*([eE]?\d+)\s*[-–]")
-APA_YEAR_RE = re.compile(r"\((19[5-9]\d|20[0-4]\d)[a-z]?\)")
-LIST_MARKER_RE = re.compile(r"^\s*(?:\[\d+\]|\d+[.)]|[-*•])\s+")
-
-_TRAILING = ".,;)]}>"
+# widen to 1800-2099 (old classics like Fleming 1929 were missed).
+YEAR_RE = re.compile(r"\b(18\d{2}|19\d{2}|20\d{2})\b")
+_PAGE = r"([A-Za-z]{0,2}\d+)"  # S110 (supplement), e1234, l100/m1234 (BMJ), a1234
+_DASH = r"[-‐‑‒–—−]"
+# Vancouver: 2020;12(3):45-67 | 2020 Jan;12:e123 | 2018;142(Suppl 2):S110
+VOL_PAGE_RE = re.compile(
+    rf"\b(?:18|19|20)\d{{2}}[^;:]{{0,20}};\s*(\d+)\s*(?:\([^)]*\))?\s*:\s*{_PAGE}"
+)
+# APA/Harvard: Journal, 12(3), 45-67. | , 17(3), e1003045. | , 25, 101. | 12(3), pp. 45-67
+APA_VOL_PAGE_RE = re.compile(
+    rf",\s*(\d+)\s*(?:\([^)]*\))?\s*,\s*(?:pp?\.\s*)?{_PAGE}(?=\s*{_DASH}|\s*[.,;]|\s*$)"
+)
+# Nature / Cell: Nature 596, 583-589 (2021).
+NATURE_VOL_PAGE_RE = re.compile(
+    rf"(?<=[A-Za-z.])\s(\d{{1,5}}),\s*{_PAGE}(?=\s*{_DASH}|\s*\(|\s*\.|\s*$)"
+)
+# Chicago: 12, no. 3 (2015): 45-67
+CHICAGO_VOL_PAGE_RE = re.compile(rf"\b(\d+)(?:,\s*no\.\s*[\w-]+)?\s*\([^)]*\d{{4}}\)\s*:\s*{_PAGE}")
+# IEEE: vol. 39, no. 5, pp. 1234-1245
+IEEE_VOL_PAGE_RE = re.compile(rf"\bvol\.\s*(\d+)[^\"]{{0,30}}?\bpp?\.\s*{_PAGE}", re.IGNORECASE)
+APA_YEAR_RE = re.compile(r"\(((?:18|19|20)\d{2})[a-z]?(?:,[^)]*)?\)")
+# \d{1,3} so a wrapped line starting "2021. Nature" is not a list marker; allow
+# "1.Smith", "[1]Smith", "1<TAB>Smith", and en/em-dash or other bullets.
+LIST_MARKER_RE = re.compile(
+    r"^\s*(?:\[\d{1,3}\]\s*|\d{1,3}[.)](?:\s+|(?=[A-Z]))|\d{1,3}\t\s*|[-*•–—·▪◦‣]\s+)"
+)
+_PARTICLES = {"van", "von", "der", "den", "de", "del", "della", "di", "da", "du", "dos",
+              "das", "le", "la", "ten", "ter", "vander", "op"}
+_ABBREV = {"vs", "e.g", "i.e", "st", "dr", "mr", "mrs", "ms", "no", "nos", "vol", "fig",
+           "cf", "approx", "ca", "spp", "sp", "var", "subsp"}
 
 
 def _clean_doi(doi: str) -> str:
-    doi = doi.strip().rstrip(_TRAILING)
+    doi = unquote(doi.strip())  # https://doi.org/10.1002/%28SICI%29...
+    # only strip a trailing ')' / '>' when it is unbalanced
+    while doi and doi[-1] in ".,;:]}>)'\"":
+        c = doi[-1]
+        if c == ")" and doi.count("(") >= doi.count(")"):
+            break
+        if c == ">" and doi.count("<") >= doi.count(">"):
+            break
+        doi = doi[:-1]
     return doi.lower()
 
 
-def split_references(text: str) -> list[str]:
-    """Split a pasted reference list into one string per reference.
+def _join_lines(parts: list[str]) -> str:
+    out = parts[0]
+    for nxt in parts[1:]:
+        last = out.rsplit(" ", 1)[-1]
+        # DOI/URL broken across lines at a hyphen or slash ("s41586-\n021-03819-2")
+        if re.search(r"(?:10\.\d{4,9}/|https?://)\S*[-/_]$", last):
+            out += nxt.lstrip()
+        else:
+            out += " " + nxt.strip()
+    return out
 
-    Handles numbered lists ("1.", "[1]"), bullets, and one-reference-per-line input.
-    Lines that do not start a new reference are joined to the previous one, so a
-    reference wrapped across lines stays whole.
-    """
+
+def _is_continuation(prev: str, ln: str, base_indent: int) -> bool:
+    indent = len(ln) - len(ln.lstrip())
+    if indent > base_indent:  # hanging indent
+        return True
+    s = ln.lstrip()
+    first = s.split(" ", 1)[0]
+    if s[:1].islower() and first.lower() not in _PARTICLES:
+        return True
+    if re.match(r"(?:18|19|20)\d{2}\s*[;:]|\d+\s*[(:;]", s):  # "2021;596:583" / "596(1):1-9"
+        return True
+    return bool(re.search(r"(?:[,;:&\-/]|\band|\bin|\bof|\bthe)$", prev.rstrip()))
+
+
+def split_references(text: str) -> list[str]:
     lines = [ln.rstrip() for ln in text.splitlines()]
     numbered = sum(1 for ln in lines if LIST_MARKER_RE.match(ln))
-    refs: list[str] = []
+    blocks: list[list[str]] = []
     current: list[str] = []
+    nonblank = [ln for ln in lines if ln.strip()]
+    base_indent = min((len(ln) - len(ln.lstrip()) for ln in nonblank), default=0)
+    # blank-line separated input where references wrap across lines
+    blank_mode = numbered < 2 and any(not ln.strip() for ln in lines) and len(
+        [b for b in re.split(r"\n\s*\n", text.strip()) if b.strip()]
+    ) < len(nonblank)
     for ln in lines:
         if not ln.strip():
             if current:
-                refs.append(" ".join(current))
+                blocks.append(current)
                 current = []
             continue
-        starts_new = bool(LIST_MARKER_RE.match(ln)) if numbered >= 2 else True
+        if numbered >= 2:
+            starts_new = bool(LIST_MARKER_RE.match(ln))
+        elif blank_mode:
+            starts_new = False
+        else:  # one-per-line, but join wrapped/hanging-indent lines
+            starts_new = not (current and _is_continuation(current[-1], ln, base_indent))
         if starts_new and current:
-            refs.append(" ".join(current))
+            blocks.append(current)
             current = []
-        current.append(LIST_MARKER_RE.sub("", ln).strip())
+        current.append(LIST_MARKER_RE.sub("", ln))
     if current:
-        refs.append(" ".join(current))
-    return [r for r in (re.sub(r"\s+", " ", r).strip() for r in refs) if len(r) >= 15]
+        blocks.append(current)
+    refs = (re.sub(r"\s+", " ", _join_lines(b)).strip() for b in blocks)
+    return [r for r in refs if len(r) >= 15]
 
 
 def _first_author(raw: str) -> str | None:
-    # "Smith J, Doe A." / "Smith, J., & Doe, A." / "John Smith and ..."
-    m = re.match(r"\s*([A-Z][A-Za-z'\-À-ſ]+(?:\s[A-Z][a-z]+)?)[\s,]+[A-Z]{1,3}\b", raw)
+    raw = raw.lstrip(" \"'“")
+    name = r"[^\W\d_][\w'’\-]*"
+    # IEEE / "J. Smith and K. Jones"
+    m = re.match(rf"(?:[A-Z]\.\s*-?\s*){{1,3}}({name})\b", raw)
+    if m and m.group(1)[0].isupper():
+        return m.group(1)
+    # Vancouver "Smith J," / "De Luca G," / "van der Berg J," / "Müller H,"
+    particles = "|".join(_PARTICLES)
+    m = re.match(rf"((?:(?:{particles})\s+)*{name}(?:\s{name})?)[\s,]+[A-Z]{{1,4}}\b", raw)
     if m:
-        return m.group(1).split()[-1]
-    m = re.match(r"\s*([A-Z][A-Za-z'\-À-ſ]+),", raw)
-    return m.group(1) if m else None
+        words = m.group(1).split()
+        if len(words) > 1 and re.fullmatch(r"[A-Z]{1,4}", words[-1]):
+            words = words[:-1]  # "McDonald CJ, O'Brien K": CJ are initials, not a 2nd surname
+        core = [w for w in words if w.lower() not in _PARTICLES]
+        if core and all(w[0].isupper() for w in core):
+            return " ".join(words)
+        if words[0][0].isupper():
+            return words[0]
+    # APA / Harvard / Chicago "Smith, J." / "Müller, H."
+    m = re.match(rf"((?:(?:{particles})\s+)*{name}),", raw)
+    if m and m.group(1).split()[-1][0].isupper():
+        return m.group(1)
+    return None
+
+
+def _split_points(text: str) -> list[tuple[int, int]]:
+    """Return (end_of_segment, start_of_next) sentence boundaries."""
+    out: list[tuple[int, int]] = []
+    for m in re.finditer(r"([.?!][\"”’]?)\s+(?=[A-Z0-9\"“]|[a-z]+[A-Z]|npj\b)", text):
+        punct = m.group(1)[0]
+        tok = text[: m.start()].rsplit(None, 1)[-1] if text[: m.start()].strip() else ""
+        if punct == ".":
+            if tok.lower().rstrip(".") in _ABBREV:
+                continue
+            core = tok.rstrip(",;")
+            if re.fullmatch(r"[A-Z]", core) and re.match(r"[A-Z]\.", text[m.end():]):
+                continue  # "J. D. & Crick": initial followed by another initial
+            if not (re.search(r"[a-z0-9\])]$", core) or re.fullmatch(r"[A-Z0-9\-]{1,8}", core)):
+                continue
+            out.append((m.start(), m.end()))
+        else:  # keep ? and ! inside the title
+            out.append((m.start() + len(m.group(1)), m.end()))
+    return out
+
+
+def _segments(text: str) -> list[str]:
+    segs, pos = [], 0
+    for end, nxt in _split_points(text):
+        segs.append(text[pos:end])
+        pos = nxt
+    segs.append(text[pos:])
+    return [s.strip() for s in segs if s.strip()]
+
+
+_QUOTED_RE = re.compile(r"(?:^|[\s(,])[\"“‘']([^\"”’]{10,}?)[\"”’'](?=[\s,.;:]|$)")
+_YEARSEG_RE = re.compile(r"(?:18|19|20)\d{2}(?:\s*[;:.]|\s+[A-Z][a-z]{2}|\s*$)")
+
+
+def _strip_ids(raw: str) -> str:
+    text = DOI_RE.sub("", raw)
+    # the old r"\b(?:doi|PMID|PMCID|https?)\S*" (IGNORECASE) also deleted words
+    # such as "doing", "Doi" (surname), "httpd"
+    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"\b(?:doi|DOI)\b\s*:?|\bDoi:", "", text)
+    text = re.sub(r"\b(?:PMID|PMCID)\b\s*:?\s*(?:PMC)?\d*|\bPMC\d+", "", text, flags=re.I)
+    return text
 
 
 def _title(raw: str) -> str | None:
-    text = DOI_RE.sub("", raw)
-    text = re.sub(r"\b(?:doi|PMID|PMCID|https?)\S*", "", text, flags=re.IGNORECASE)
+    text = _strip_ids(raw)
     apa = APA_YEAR_RE.search(text)
-    if apa:  # APA: Authors (2020). Title. Journal...
+    if apa and apa.start() >= len(text) * 0.5:
+        apa = None
+    q = _QUOTED_RE.search(text)
+    # Harvard/Chicago/IEEE quoted titles; in APA only if the quote opens right after the
+    # year (a quoted phrase inside an APA title is part of the title, not the title)
+    if q and q.start() < len(text) * 0.6 and (apa is None or q.start() <= apa.end() + 3):
+        return q.group(1).strip(" ,.") or None
+    # only use the APA branch when "(2021)" sits near the start; Nature-style refs
+    # end with "(2021)." and used to yield an empty title.
+    if apa:
         rest = text[apa.end():].lstrip(" .")
-        title = re.split(r"(?<=[a-z0-9\])])[.?!]\s", rest, maxsplit=1)[0]
-        return title.strip(" .") or None
-    # Vancouver: Authors. Title. Journal. 2020;...
-    # Split on ". " after a word, a digit or an author initial ("Smith J. Title...")
-    splitter = r"(?:(?<=[a-z0-9\])])|(?<=\s[A-Z])|(?<=\s[A-Z]{2}))\.\s+(?=[A-Z0-9])"
-    parts = [p.strip() for p in re.split(splitter, text) if p.strip()]
+        segs = _segments(rest)
+        if segs:
+            return segs[0].strip(" .") or None
+    parts = _segments(text)
     if len(parts) >= 2:
+        # title = everything between the author block and the journal, where the
+        # journal is the segment just before the one that starts with the year.
+        j = next((i for i, p in enumerate(parts) if i >= 3 and _YEARSEG_RE.match(p)), None)
+        if j is not None and not any(p.startswith("In:") for p in parts[1:j]):
+            body = parts[1 : j - 1]
+            joined = ". ".join(p if p.endswith(("?", "!")) else p.rstrip(".") for p in body)
+            return re.sub(r"([?!])\.", r"\1", joined).strip(" .") or None
         cand = parts[1]
-        # Author blocks look like "Smith J, Doe AB" - skip if part 0 is not authors
-        if len(cand.split()) >= 3:
+        if len(cand.split()) >= 2:
             return cand.strip(" .")
     longest = max(parts, key=len) if parts else None
     return longest.strip(" .") if longest and len(longest.split()) >= 4 else None
+
+
+def _year(text: str, title: str | None) -> int | None:
+    text = _strip_ids(text)
+    apa = APA_YEAR_RE.search(text)
+    if apa:
+        return int(apa.group(1))
+    # Vancouver "2020;396(...)" / "2019 Mar;393" is the publication year; prefer it
+    # over years in group-author names ("GBD 2019 ... Collaborators") or titles.
+    v = re.search(r"\b((?:18|19|20)\d{2})(?:\s+[A-Z][a-z]{2}[^;:]{0,15})?\s*;\s*\d", text)
+    if v:
+        return int(v.group(1))
+    if title and title in text:  # ignore years that appear inside the title
+        text = text.replace(title, " ")
+    text = re.sub(r"\[cited[^\]]*\]|\b[Aa]ccessed\b[^.]*", " ", text)
+    m = YEAR_RE.search(text)
+    return int(m.group(1)) if m else None
 
 
 def parse_reference(raw: str) -> ParsedReference:
@@ -92,16 +245,18 @@ def parse_reference(raw: str) -> ParsedReference:
     doi_m = DOI_RE.search(raw)
     pmid_m = PMID_RE.search(raw)
     pmcid_m = PMCID_RE.search(raw)
-    apa_year = APA_YEAR_RE.search(raw)
-    year_m = apa_year or YEAR_RE.search(DOI_RE.sub("", raw))
-    vp = VOL_PAGE_RE.search(raw) or APA_VOL_PAGE_RE.search(raw)
+    title = _title(raw)
+    novol = _strip_ids(raw)
+    vp = (VOL_PAGE_RE.search(novol) or IEEE_VOL_PAGE_RE.search(novol)
+          or CHICAGO_VOL_PAGE_RE.search(novol) or APA_VOL_PAGE_RE.search(novol)
+          or NATURE_VOL_PAGE_RE.search(novol))
     return ParsedReference(
         raw=raw,
         doi=_clean_doi(doi_m.group(1)) if doi_m else None,
         pmid=pmid_m.group(1) if pmid_m else None,
         pmcid=pmcid_m.group(1).upper() if pmcid_m else None,
-        title=_title(raw),
-        year=int(year_m.group(1)) if year_m else None,
+        title=title,
+        year=_year(raw, title),
         first_author=_first_author(raw),
         volume=vp.group(1) if vp else None,
         first_page=vp.group(2) if vp else None,

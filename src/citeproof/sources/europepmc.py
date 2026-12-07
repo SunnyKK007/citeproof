@@ -10,40 +10,60 @@ from ..models import PaperRecord
 
 BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 NAME = "europepmc"
+_DASH = re.compile(r"[-‐-―−]")
+_INITIALS = re.compile(r"^[A-Z]{1,3}$")
+
+
+def authors_from(author_string: str | None) -> list[str]:
+    """'van der Berg J, Smith AB, et al.' -> ['van der Berg', 'Smith']."""
+    out: list[str] = []
+    for chunk in (author_string or "").rstrip(" .").split(","):
+        parts = chunk.split()
+        if not parts or parts[0].lower() in {"et", "et al"}:
+            continue
+        if len(parts) > 1 and _INITIALS.match(parts[-1]):
+            parts = parts[:-1]
+        out.append(" ".join(parts))
+    return out
 
 
 def to_record(r: dict[str, Any]) -> PaperRecord | None:
+    if not isinstance(r, dict):
+        return None
     title = (r.get("title") or "").strip()
     if not title:
         return None
-    authors = [a.strip().split()[0] for a in (r.get("authorString") or "").rstrip(".").split(",")]
     year = r.get("pubYear")
     pmid = r.get("pmid")
     doi = (r.get("doi") or "").lower() or None
+    pmcid = r.get("pmcid")
     return PaperRecord(
         source=NAME,
         title=re.sub(r"<[^>]+>", "", title).rstrip("."),
-        authors=[a for a in authors if a],
+        authors=authors_from(r.get("authorString")),
         year=int(year) if year and str(year).isdigit() else None,
         journal=r.get("journalTitle"),
         volume=r.get("journalVolume"),
-        first_page=(r.get("pageInfo") or "").split("-")[0] or None,
+        first_page=_DASH.split(r.get("pageInfo") or "")[0].strip() or None,
         doi=doi,
         pmid=pmid,
-        pmcid=r.get("pmcid"),
+        pmcid=pmcid.upper() if pmcid else None,
         url=f"https://europepmc.org/article/MED/{pmid}" if pmid else None,
     )
 
 
 async def search(http: HttpClient, query: str, size: int = 5) -> list[PaperRecord]:
     body = await http.get_json(BASE, {"query": query, "format": "json", "pageSize": size})
-    items = (body or {}).get("resultList", {}).get("result", [])
+    items = ((body or {}).get("resultList") or {}).get("result") or []
     return [r for r in (to_record(i) for i in items) if r]
 
 
+def _quoted(s: str) -> str:
+    return re.sub(r"[\"()\[\]:]", " ", s).strip()
+
+
 async def by_title(http: HttpClient, title: str) -> list[PaperRecord]:
-    clean = re.sub(r"[\"()\[\]:]", " ", title)
-    return await search(http, f'TITLE:"{clean[:250]}"')
+    return await search(http, f'TITLE:"{_quoted(title)[:250]}"')
 
 
 async def by_pmcid(http: HttpClient, pmcid: str) -> list[PaperRecord]:

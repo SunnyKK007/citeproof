@@ -44,6 +44,10 @@ class PaperRecord(BaseModel):
     pmid: str | None = None
     pmcid: str | None = None
     is_retracted: bool = False
+    # Editorial notices attached to this work, e.g. "expression_of_concern", "correction"
+    notices: list[str] = Field(default_factory=list)
+    # True when this record is itself a notice (retraction notice, erratum), not the work
+    is_notice: bool = False
     url: str | None = None
 
 
@@ -60,4 +64,8 @@ class CitationResult(BaseModel):
     match: PaperRecord | None = None
     diffs: list[FieldDiff] = Field(default_factory=list)
     sources_checked: list[str] = Field(default_factory=list)
+    # Sources that could not be reached; a "not found" with failures is not trustworthy
+    sources_failed: list[str] = Field(default_factory=list)
+    # Machine-readable reasons, e.g. "identifier_mismatch", "author_mismatch", "chimeric"
+    flags: list[str] = Field(default_factory=list)
     explanation: str

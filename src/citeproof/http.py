@@ -56,6 +56,7 @@ def default_buckets(polite: bool, ncbi_key: bool) -> dict[str, Bucket]:
         # Europe PMC title-phrase searches can take 10-30 s
         "ebi": Bucket(8.0, 4, 40.0),
         "openalex": Bucket(5.0, 2),
+        "doi": Bucket(5.0, 2),
         "default": Bucket(2.0, 2),
     }
 
@@ -72,6 +73,8 @@ def bucket_for(url: str) -> str:
         return "ebi"
     if host == "api.openalex.org":
         return "openalex"
+    if host == "hdl.handle.net":
+        return "doi"
     return "default"
 
 

@@ -48,6 +48,7 @@ def to_record(r: dict[str, Any]) -> PaperRecord | None:
         doi=doi,
         pmid=pmid,
         pmcid=pmcid.upper() if pmcid else None,
+        is_preprint=r.get("source") == "PPR",
         url=f"https://europepmc.org/article/MED/{pmid}" if pmid else None,
     )
 
@@ -68,3 +69,24 @@ async def by_title(http: HttpClient, title: str) -> list[PaperRecord]:
 
 async def by_pmcid(http: HttpClient, pmcid: str) -> list[PaperRecord]:
     return await search(http, f"PMCID:{pmcid}", size=1)
+
+
+_TAG = re.compile(r"<[^>]+>")
+
+
+async def abstract(http: HttpClient, pmid: str) -> str | None:
+    """Plain-text abstract of a PubMed record, or None if it has none.
+
+    Europe PMC's 'core' result carries the abstract as light HTML (section headings in
+    <h4>, <b> and <i> runs); tags are dropped and headings kept as words.
+    """
+    if not pmid.isdigit():
+        raise ValueError(f"not a PMID: {pmid!r}")
+    body = await http.get_json(
+        BASE,
+        {"query": f"EXT_ID:{pmid} AND SRC:MED", "resultType": "core", "format": "json"},
+    )
+    items = ((body or {}).get("resultList") or {}).get("result") or []
+    text = (items[0].get("abstractText") or "") if items and isinstance(items[0], dict) else ""
+    text = re.sub(r"\s+", " ", _TAG.sub(" ", text)).strip()
+    return text or None

@@ -18,13 +18,14 @@ import html
 import re
 import unicodedata
 from collections.abc import Awaitable, Iterable
+from typing import NamedTuple
 
 from rapidfuzz import fuzz
 
 from .http import HttpClient
 from .models import CitationResult, FieldDiff, PaperRecord, ParsedReference, Verdict
 from .parse import parse_reference, split_references
-from .sources import crossref, europepmc, pubmed
+from .sources import crossref, doiorg, europepmc, pubmed
 
 STRONG_TITLE = 0.90  # title similarity above this means "same paper"
 MATCH_FLOOR = 0.60  # overall score below this means "not found"
@@ -49,15 +50,32 @@ PLACEHOLDER_RE = re.compile(
     re.I,
 )
 _GREEK = {
-    "α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ε": "epsilon", "κ": "kappa",
-    "λ": "lambda", "μ": "mu", "π": "pi", "σ": "sigma", "τ": "tau", "ω": "omega",
+    "α": "alpha",
+    "β": "beta",
+    "γ": "gamma",
+    "δ": "delta",
+    "ε": "epsilon",
+    "κ": "kappa",
+    "λ": "lambda",
+    "μ": "mu",
+    "π": "pi",
+    "σ": "sigma",
+    "τ": "tau",
+    "ω": "omega",
 }
 _SPELLING = [  # British -> American, applied to both sides before comparing
-    (r"tumour", "tumor"), (r"haem", "hem"), (r"anaem", "anem"), (r"oesophag", "esophag"),
-    (r"oestr", "estr"), (r"paediatr", "pediatr"), (r"foet", "fet"), (r"leukaem", "leukem"),
-    (r"behaviour", "behavior"), (r"colour", "color"), (r"centre", "center"),
-    (r"\b(randomi|organi|characteri|utili|hospitali|immuni|categori|optimi|standardi)s",
-     r"\1z"),
+    (r"tumour", "tumor"),
+    (r"haem", "hem"),
+    (r"anaem", "anem"),
+    (r"oesophag", "esophag"),
+    (r"oestr", "estr"),
+    (r"paediatr", "pediatr"),
+    (r"foet", "fet"),
+    (r"leukaem", "leukem"),
+    (r"behaviour", "behavior"),
+    (r"colour", "color"),
+    (r"centre", "center"),
+    (r"\b(randomi|organi|characteri|utili|hospitali|immuni|categori|optimi|standardi)s", r"\1z"),
 ]
 
 
@@ -94,16 +112,35 @@ def title_similarity(a: str | None, b: str | None) -> float:
     sim = min(fuzz.token_sort_ratio(a, b), fuzz.ratio(a, b) + 10) / 100.0
     # A changed number or single-letter token ("type 1" vs "type 2", "vitamin D" vs "C")
     # is a different paper, however similar the characters are.
-    critical = {t for t in set(a.split()) ^ set(b.split()) if len(t) == 1 or any(
-        c.isdigit() for c in t
-    )}
+    critical = {
+        t for t in set(a.split()) ^ set(b.split()) if len(t) == 1 or any(c.isdigit() for c in t)
+    }
     if critical:
         sim = min(sim, STRONG_TITLE - 0.01)
     return sim
 
 
-_PARTICLES = {"van", "von", "der", "den", "de", "del", "della", "di", "da", "du", "dos",
-              "das", "le", "la", "ten", "ter", "op", "mc", "mac"}
+_PARTICLES = {
+    "van",
+    "von",
+    "der",
+    "den",
+    "de",
+    "del",
+    "della",
+    "di",
+    "da",
+    "du",
+    "dos",
+    "das",
+    "le",
+    "la",
+    "ten",
+    "ter",
+    "op",
+    "mc",
+    "mac",
+}
 
 
 def _surname_core(name: str) -> str:
@@ -116,9 +153,7 @@ def author_eq(cited: str | None, actual: str | None) -> bool:
     c, a = _surname_core(cited or ""), _surname_core(actual or "")
     if not c or not a:
         return False
-    return c == a or c.replace(" ", "") == a.replace(" ", "") or (
-        c in a.split() or a in c.split()
-    )
+    return c == a or c.replace(" ", "") == a.replace(" ", "") or (c in a.split() or a in c.split())
 
 
 def _page(p: str) -> str:
@@ -134,8 +169,10 @@ def score(ref: ParsedReference, rec: PaperRecord) -> tuple[float, dict[str, floa
     if ref.title:
         parts["title"] = title_similarity(ref.title, rec.title)
     if ref.first_author and rec.authors:
-        parts["author"] = 1.0 if author_eq(ref.first_author, rec.authors[0]) else (
-            0.5 if any(author_eq(ref.first_author, a) for a in rec.authors) else 0.0
+        parts["author"] = (
+            1.0
+            if author_eq(ref.first_author, rec.authors[0])
+            else (0.5 if any(author_eq(ref.first_author, a) for a in rec.authors) else 0.0)
         )
     if ref.year and rec.year:
         gap = abs(ref.year - rec.year)
@@ -177,8 +214,11 @@ def diffs(ref: ParsedReference, rec: PaperRecord, years: set[int] | None = None)
 
 def _soft_year(d: list[FieldDiff]) -> bool:
     return (
-        len(d) == 1 and d[0].field == "year" and d[0].cited is not None
-        and d[0].actual not in (None, "None") and abs(int(d[0].cited) - int(d[0].actual)) == 1
+        len(d) == 1
+        and d[0].field == "year"
+        and d[0].cited is not None
+        and d[0].actual not in (None, "None")
+        and abs(int(d[0].cited) - int(d[0].actual)) == 1
     )
 
 
@@ -196,38 +236,104 @@ async def _safe(coro: Awaitable[object]) -> list[PaperRecord] | None:
     return res if isinstance(res, list) else [res]  # type: ignore[list-item]
 
 
-async def gather_candidates(
-    http: HttpClient, ref: ParsedReference
-) -> tuple[list[PaperRecord], list[str]]:
-    """Return (candidates, names of sources that failed)."""
-    tasks: list[tuple[str, Awaitable[object]]] = []
-    if ref.doi:
-        tasks += [(crossref.NAME, crossref.by_doi(http, ref.doi)),
-                  (pubmed.NAME, pubmed.by_doi(http, ref.doi))]
-    if ref.pmid:
-        tasks.append((pubmed.NAME, pubmed.summaries(http, [ref.pmid])))
-    if ref.pmcid:
-        tasks.append((europepmc.NAME, europepmc.by_pmcid(http, ref.pmcid)))
-    tasks.append((crossref.NAME, crossref.search(http, ref.raw)))
-    if ref.title:
-        tasks += [(pubmed.NAME, pubmed.by_title(http, ref.title)),
-                  (europepmc.NAME, europepmc.by_title(http, ref.title))]
+class Gathered(NamedTuple):
+    candidates: list[PaperRecord]
+    failed: list[str]  # sources that could not be reached
+    checked: list[str]  # sources that were asked
+
+
+async def _run(
+    tasks: list[tuple[str, Awaitable[object]]],
+) -> tuple[list[PaperRecord], set[str], set[str]]:
     results = await asyncio.gather(*(_safe(t) for _, t in tasks))
-    failed = sorted({name for (name, _), r in zip(tasks, results, strict=True) if r is None})
-    return [rec for batch in results if batch for rec in batch], failed
+    failed = {name for (name, _), r in zip(tasks, results, strict=True) if r is None}
+    return [rec for batch in results if batch for rec in batch], failed, {n for n, _ in tasks}
+
+
+def _confirmed(ref: ParsedReference, cands: list[PaperRecord]) -> PaperRecord | None:
+    """A record that is beyond doubt the cited paper: the title matches, the first author
+    and year agree, and every cited identifier leads to it. Only then may the slow
+    searches be skipped, since they are what catches hijacked IDs and chimeras."""
+    if not (ref.title and ref.first_author and ref.year):
+        return None
+    for c in cands:
+        if (
+            c.is_notice
+            or c.is_preprint
+            or not c.authors
+            or not c.year
+            or title_similarity(ref.title, c.title) < STRONG_TITLE
+            or not author_eq(ref.first_author, c.authors[0])
+            or abs(ref.year - c.year) > 1
+        ):
+            continue
+        twins = [t for t in cands if same_work(c, t)]
+        if all(
+            any((getattr(t, f) or "").lower() == cited.lower() for t in twins)
+            for f in ("doi", "pmid", "pmcid")
+            if (cited := getattr(ref, f))
+        ):
+            return c
+    return None
+
+
+async def gather_candidates(http: HttpClient, ref: ParsedReference) -> Gathered:
+    """Fast lookups first (identifiers, PubMed title search). If they already confirm the
+    paper, only Crossref's single-DOI record is fetched, for its retraction and correction
+    notices. Otherwise run the slow bibliographic searches on Crossref and Europe PMC.
+
+    Crossref's query endpoint is the bottleneck (1-3 concurrent queries, often 5-20 s
+    each), so skipping it for references PubMed has already confirmed makes a typical list
+    several times faster without losing any check that could change the verdict.
+    """
+    fast: list[tuple[str, Awaitable[object]]] = []
+    if ref.doi:
+        fast += [
+            (crossref.NAME, crossref.by_doi(http, ref.doi)),
+            (pubmed.NAME, pubmed.by_doi(http, ref.doi)),
+        ]
+    if ref.pmid:
+        fast.append((pubmed.NAME, pubmed.summaries(http, [ref.pmid])))
+    if ref.pmcid:
+        fast.append((europepmc.NAME, europepmc.by_pmcid(http, ref.pmcid)))
+    if ref.title:
+        fast.append((pubmed.NAME, pubmed.by_title(http, ref.title)))
+    cands, failed, checked = await _run(fast)
+
+    hit = _confirmed(ref, cands)
+    slow: list[tuple[str, Awaitable[object]]] = []
+    if hit is None:
+        slow.append((crossref.NAME, crossref.search(http, ref.raw)))
+        if ref.title:
+            slow.append((europepmc.NAME, europepmc.by_title(http, ref.title)))
+    else:
+        doi = hit.doi or next((c.doi for c in cands if c.doi and same_work(hit, c)), None)
+        if doi and not any(c.source == crossref.NAME and c.doi == doi for c in cands):
+            slow.append((crossref.NAME, crossref.by_doi(http, doi)))
+    if slow:
+        more, more_failed, more_checked = await _run(slow)
+        cands += more
+        failed |= more_failed
+        checked |= more_checked
+    return Gathered(cands, sorted(failed), sorted(checked))
 
 
 # --------------------------------------------------------------------------- judging
 
 
 def _id_linked(a: PaperRecord, b: PaperRecord) -> bool:
-    return bool((a.doi and a.doi == b.doi) or (a.pmid and a.pmid == b.pmid)
-                or (a.pmcid and a.pmcid == b.pmcid))
+    return bool(
+        (a.doi and a.doi == b.doi)
+        or (a.pmid and a.pmid == b.pmid)
+        or (a.pmcid and a.pmcid == b.pmcid)
+    )
 
 
 def _conflicting_ids(a: PaperRecord, b: PaperRecord) -> bool:
-    return any(getattr(a, f) and getattr(b, f) and getattr(a, f) != getattr(b, f)
-               for f in ("doi", "pmid", "pmcid"))
+    return any(
+        getattr(a, f) and getattr(b, f) and getattr(a, f) != getattr(b, f)
+        for f in ("doi", "pmid", "pmcid")
+    )
 
 
 def same_work(a: PaperRecord, b: PaperRecord) -> bool:
@@ -244,7 +350,9 @@ def same_work(a: PaperRecord, b: PaperRecord) -> bool:
 
 
 def _id_mismatch(
-    ref: ParsedReference, best: PaperRecord, twins: list[PaperRecord],
+    ref: ParsedReference,
+    best: PaperRecord,
+    twins: list[PaperRecord],
     candidates: list[PaperRecord],
 ) -> list[FieldDiff]:
     """A cited identifier must lead to this paper, not merely fail to contradict it."""
@@ -279,14 +387,16 @@ def _chimera_partner(
 
 def _merge(best: PaperRecord, twins: list[PaperRecord]) -> PaperRecord:
     id_twins = [t for t in twins if _id_linked(best, t)] or [best]
-    return best.model_copy(update={
-        # identifiers only from identifier-linked twins, never from a same-titled preprint
-        "doi": best.doi or next((t.doi for t in id_twins if t.doi), None),
-        "pmid": best.pmid or next((t.pmid for t in id_twins if t.pmid), None),
-        "pmcid": best.pmcid or next((t.pmcid for t in id_twins if t.pmcid), None),
-        "is_retracted": any(t.is_retracted for t in twins),
-        "notices": sorted({n for t in twins for n in t.notices}),
-    })
+    return best.model_copy(
+        update={
+            # identifiers only from identifier-linked twins, never from a same-titled preprint
+            "doi": best.doi or next((t.doi for t in id_twins if t.doi), None),
+            "pmid": best.pmid or next((t.pmid for t in id_twins if t.pmid), None),
+            "pmcid": best.pmcid or next((t.pmcid for t in id_twins if t.pmcid), None),
+            "is_retracted": any(t.is_retracted for t in twins),
+            "notices": sorted({n for t in twins for n in t.notices}),
+        }
+    )
 
 
 def _failure_note(failed: list[str]) -> str:
@@ -294,10 +404,16 @@ def _failure_note(failed: list[str]) -> str:
 
 
 def judge(
-    ref: ParsedReference, candidates: list[PaperRecord], failed: list[str] | None = None
+    ref: ParsedReference,
+    candidates: list[PaperRecord],
+    failed: list[str] | None = None,
+    checked: list[str] | None = None,
+    doi_registered: bool | None = None,
 ) -> CitationResult:
+    """Decide the verdict. `checked` lists the sources that were asked (default: all);
+    `doi_registered` says whether the cited DOI exists with any registration agency."""
     failed = sorted(set(failed or []))
-    answered = sorted(set(ALL_SOURCES) - set(failed))
+    answered = sorted(set(checked or ALL_SOURCES) - set(failed))
     flags: list[str] = []
     if PLACEHOLDER_RE.search(ref.raw):
         flags.append("placeholder")
@@ -306,24 +422,44 @@ def judge(
         if failed:
             flags.append("incomplete")
         return CitationResult(
-            reference=ref, verdict=verdict, confidence=round(max(0.0, min(1.0, confidence)), 2),
-            sources_checked=answered, sources_failed=failed, flags=sorted(set(flags)),
-            explanation=why + _failure_note(failed), **kw,  # type: ignore[arg-type]
+            reference=ref,
+            verdict=verdict,
+            confidence=round(max(0.0, min(1.0, confidence)), 2),
+            sources_checked=answered,
+            sources_failed=failed,
+            flags=sorted(set(flags)),
+            explanation=why + _failure_note(failed),
+            **kw,  # type: ignore[arg-type]
         )
 
-    if set(failed) >= set(ALL_SOURCES):
+    if not answered:
         return result(Verdict.NEEDS_REVIEW, 0.0, "Nothing could be checked.")
     # Absence is only evidence if the broad indexes answered: Crossref covers nearly every
     # DOI, and PubMed and Europe PMC overlap heavily, so one of those two may be missing.
-    absence_trusted = crossref.NAME not in failed and len(answered) >= 2
+    absence_trusted = crossref.NAME in answered and len(answered) >= 2
     penalty = 0.2 if failed else 0.0
-    if not candidates:
+
+    def absent(conf: float, why: str) -> CitationResult:
+        """Nothing matches. The DOI registry can still settle it either way."""
+        if ref.doi and doi_registered is False:
+            flags.append("doi_not_registered")
+            why += f" The cited DOI {ref.doi} is not registered with any DOI agency."
+            conf += 0.15
+        elif ref.doi and doi_registered:
+            flags.append("doi_outside_index")
+            return result(
+                Verdict.NEEDS_REVIEW,
+                0.5,
+                "No record in PubMed, Crossref or Europe PMC matches this reference, but the "
+                f"cited DOI {ref.doi} does exist, registered outside these indexes (for "
+                "example arXiv, Zenodo or a dataset). Open the DOI to check it.",
+            )
         if not absence_trusted:
-            return result(Verdict.NEEDS_REVIEW, 0.3, "No matching record was found.")
-        return result(
-            Verdict.NOT_FOUND, 0.8 - penalty,
-            "Not found in PubMed, Crossref or Europe PMC. It may be fabricated.",
-        )
+            return result(Verdict.NEEDS_REVIEW, min(conf, 0.5), why)
+        return result(Verdict.NOT_FOUND, conf - penalty, why)
+
+    if not candidates:
+        return absent(0.8, "Not found in PubMed, Crossref or Europe PMC. It may be fabricated.")
 
     scored = sorted(((score(ref, c), c) for c in candidates), key=lambda x: -x[0][0])
     (best_score, parts), best = scored[0]
@@ -336,17 +472,25 @@ def judge(
     weak_title = has_title and parts["title"] < MATCH_FLOOR and not id_hit
     # A retraction notice whose title names the cited paper means the paper was retracted
     notice_hit = next(
-        (c for c in candidates
-         if notice_kind(c.title) in {"retraction", "withdrawal"} and ref.title
-         and title_similarity(ref.title, NOTICE_RE.sub("", c.title)) >= STRONG_TITLE),
+        (
+            c
+            for c in candidates
+            if notice_kind(c.title) in {"retraction", "withdrawal"}
+            and ref.title
+            and title_similarity(ref.title, NOTICE_RE.sub("", c.title)) >= STRONG_TITLE
+        ),
         None,
     )
 
     if best_score < MATCH_FLOOR or weak_title:
         if notice_hit:
             flags.append("retraction_notice_only")
-            return result(Verdict.RETRACTED, 0.7,
-                          "Only a retraction notice for this title was found.", match=notice_hit)
+            return result(
+                Verdict.RETRACTED,
+                0.7,
+                "Only a retraction notice for this title was found.",
+                match=notice_hit,
+            )
         why = (
             "No record in PubMed, Crossref or Europe PMC matches this reference "
             f"(closest match scored {best_score:.2f}). It may be fabricated or badly garbled."
@@ -355,10 +499,7 @@ def judge(
         if hijacked:
             flags.append("identifier_mismatch")
             why += f" The cited DOI belongs to a different paper: {hijacked.title}."
-        conf = max(1 - best_score, 1 - parts.get("title", best_score))
-        if not absence_trusted:
-            return result(Verdict.NEEDS_REVIEW, min(conf, 0.5), why)
-        return result(Verdict.NOT_FOUND, conf - penalty, why)
+        return absent(max(1 - best_score, 1 - parts.get("title", best_score)), why)
 
     d = diffs(ref, best, years) + _id_mismatch(ref, best, twins, candidates)
     title_ok = parts.get("title", 0.0) >= STRONG_TITLE
@@ -366,8 +507,11 @@ def judge(
     identified = title_ok if has_title else id_hit
     if any(x.field in {"doi", "pmid", "pmcid"} for x in d):
         flags.append("identifier_mismatch")
-    if identified and ref.first_author and best.authors and not any(
-        author_eq(ref.first_author, a) for a in best.authors
+    if (
+        identified
+        and ref.first_author
+        and best.authors
+        and not any(author_eq(ref.first_author, a) for a in best.authors)
     ):
         flags.append("author_mismatch")  # real title, invented authors
         partner = _chimera_partner(ref, best, candidates)
@@ -378,8 +522,11 @@ def judge(
 
     if identified and (best.is_retracted or notice_hit):
         return result(
-            Verdict.RETRACTED, best_score, "This paper exists but has been retracted.",
-            match=best, diffs=d,
+            Verdict.RETRACTED,
+            best_score,
+            "This paper exists but has been retracted.",
+            match=best,
+            diffs=d,
         )
     if identified and not d:
         verdict, why = Verdict.VERIFIED, "Matches a real record on every stated field."
@@ -387,12 +534,22 @@ def judge(
         flags.append("year_off_by_one")
         verdict = Verdict.VERIFIED
         why = "Matches a real record; the year differs by one (online vs print date)."
+    elif identified and best.is_preprint and all(x.field == "year" for x in d):
+        # e.g. a 2017 conference paper whose only indexed copy is a 2025 repost
+        flags.append("preprint_only")
+        verdict = Verdict.NEEDS_REVIEW
+        why = (
+            f"Only a preprint or repost of this paper ({best.year}) is indexed, so the "
+            "cited version could not be checked. Check by hand."
+        )
     elif identified:
         verdict = Verdict.WRONG_METADATA
         why = "The paper exists, but some details differ: " + ", ".join(x.field for x in d) + "."
         if "chimeric" in flags:
-            why += (" The cited authors and year match a different real paper, so this "
-                    "reference may be stitched together from two papers.")
+            why += (
+                " The cited authors and year match a different real paper, so this "
+                "reference may be stitched together from two papers."
+            )
     elif not has_title:
         verdict = Verdict.NEEDS_REVIEW
         why = "No title could be read, and only author or year match a record. Check by hand."
@@ -401,13 +558,19 @@ def judge(
         why = "A similar paper exists, but the title only partly matches. Check by hand."
         if id_hit and parts["title"] < MATCH_FLOOR:
             flags.append("identifier_mismatch")
-            why = (f"The cited identifier belongs to a paper with a different title "
-                   f"({best.title}). The reference may be fabricated around a real DOI/PMID.")
+            why = (
+                f"The cited identifier belongs to a paper with a different title "
+                f"({best.title}). The reference may be fabricated around a real DOI/PMID."
+            )
         d.insert(0, FieldDiff(field="title", cited=ref.title, actual=best.title))
         if best.is_retracted:
             why += " The similar record has been retracted."
     if "expression_of_concern" in best.notices:
         why += " The journal has published an expression of concern about this paper."
+    elif verdict in {Verdict.VERIFIED, Verdict.WRONG_METADATA} and (
+        {"correction", "erratum", "corrigendum"} & set(best.notices)
+    ):
+        why += " A correction to this paper has been published; check it still says what you cite."
     if "placeholder" in flags and verdict == Verdict.VERIFIED:
         verdict = Verdict.NEEDS_REVIEW
         why = "Matches a real record, but the reference contains placeholder text."
@@ -416,8 +579,11 @@ def judge(
 
 async def check_reference(http: HttpClient, raw: str) -> CitationResult:
     ref = parse_reference(raw)
-    candidates, failed = await gather_candidates(http, ref)
-    return judge(ref, candidates, failed)
+    found = await gather_candidates(http, ref)
+    registered = None
+    if ref.doi and not any((c.doi or "").lower() == ref.doi.lower() for c in found.candidates):
+        registered = await doiorg.registered(http, ref.doi)  # a cited DOI nobody indexed
+    return judge(ref, found.candidates, found.failed, found.checked, registered)
 
 
 async def check_references(

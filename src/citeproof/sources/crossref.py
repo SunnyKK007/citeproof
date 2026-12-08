@@ -19,10 +19,7 @@ BASE = "https://api.crossref.org/works"
 NAME = "crossref"
 DOI_TTL = 2 * 86400  # retraction status can change; keep it fresh
 # `select` shrinks a query response from ~40 KB to ~2 KB (lists only; not /works/{doi})
-SELECT = (
-    "DOI,title,author,issued,published,container-title,volume,page,"
-    "updated-by,update-to,type"
-)
+SELECT = "DOI,title,author,issued,published,container-title,volume,page,updated-by,update-to,type"
 RETRACTION_TYPES = {"retraction", "partial_retraction", "withdrawal", "removal"}
 _DASH = re.compile(r"[-‐-―−]")
 
@@ -62,7 +59,8 @@ def to_record(item: dict[str, Any]) -> PaperRecord | None:
         source=NAME,
         title=re.sub(r"<[^>]+>", "", str(titles[0])).strip(),
         authors=[
-            str(a["family"]) for a in (item.get("author") or [])
+            str(a["family"])
+            for a in (item.get("author") or [])
             if isinstance(a, dict) and a.get("family")
         ],
         year=_year(item),
@@ -73,6 +71,7 @@ def to_record(item: dict[str, Any]) -> PaperRecord | None:
         is_retracted=bool(kinds & RETRACTION_TYPES),
         notices=sorted(k for k in kinds - RETRACTION_TYPES if k),
         is_notice=bool(item.get("update-to")),
+        is_preprint=item.get("type") == "posted-content",
         url=f"https://doi.org/{doi}" if doi else None,
     )
 

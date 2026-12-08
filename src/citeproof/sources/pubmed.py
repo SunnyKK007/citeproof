@@ -23,8 +23,31 @@ BATCH_WINDOW = 0.15
 BATCH_MAX = 200
 
 _STOPWORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "into", "is", "it",
-    "of", "on", "or", "the", "to", "with", "without", "vs", "versus", "its", "their",
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "for",
+    "from",
+    "in",
+    "into",
+    "is",
+    "it",
+    "of",
+    "on",
+    "or",
+    "the",
+    "to",
+    "with",
+    "without",
+    "vs",
+    "versus",
+    "its",
+    "their",
 }
 _INITIALS = re.compile(r"^[A-Z]{1,3}$")
 _DASH = re.compile(r"[-‐-―−]")

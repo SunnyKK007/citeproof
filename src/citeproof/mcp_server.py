@@ -1,0 +1,313 @@
+"""CiteProof as an MCP server, so an AI assistant can check its own citations before answering.
+
+Run over stdio (what Claude Desktop, Claude Code and most MCP clients expect):
+
+    citeproof-mcp                      # installed entry point
+    python -m citeproof.mcp_server     # same thing from a checkout
+
+Tools (all read-only; they only query public literature APIs and a local model):
+- check_reference   one free-text reference -> does the paper exist, are the details right,
+                    has it been retracted or corrected
+- check_references  a pasted reference list -> one result per reference plus a summary
+- check_claim       a citing sentence + the paper it cites -> does the abstract support it
+
+check_claim uses the fine-tuned verifier in models/claim-verifier (override with
+CITEPROOF_VERIFIER). If an LLM key is configured (see citeproof.claims.judge) the LLM acts
+as a guardrailed reviewer on claims the small model is unsure about: its verdict never
+replaces the small model's label, it only flags disagreements for a human, because on the
+dev set the LLM alone was too lenient (more false SUPPORTS than the small model).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+from collections import Counter
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+from . import __version__
+from .http import HttpClient, UpstreamError
+from .models import Verdict
+from .parse import split_references
+from .resolve import check_reference as _check_reference
+from .resolve import check_references as _check_references
+from .sources import europepmc
+
+MAX_REFERENCES = 50
+MAX_TEXT = 100_000  # characters of pasted reference list
+MAX_CLAIM = 2_000
+MAX_ABSTRACT = 20_000
+EVIDENCE_K = 8  # what the verifier was trained with
+REVIEW_TAU = 0.5  # route to the LLM reviewer below this confidence (chosen on dev)
+STRATEGIES = ("bm25", "dense", "hybrid", "rerank")  # mirrors claims.retrieve, no torch import
+DEFAULT_RETRIEVAL = "bm25"
+DEFAULT_MODEL_DIR = Path(__file__).resolve().parents[2] / "models" / "claim-verifier"
+
+READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=True)
+
+state: dict[str, Any] = {}
+_verifier_lock = asyncio.Lock()
+
+
+@asynccontextmanager
+async def lifespan(_: MCPServer) -> AsyncIterator[None]:
+    http = HttpClient()
+    state["http"] = http
+    try:
+        yield
+    finally:
+        state.pop("http", None)
+        await http.aclose()
+
+
+server = MCPServer(
+    name="citeproof",
+    title="CiteProof citation checker",
+    instructions=(
+        "Use these tools to check biomedical citations before presenting them. "
+        "check_reference / check_references tell you whether a cited paper exists in "
+        "PubMed, Crossref or Europe PMC, whether its details are right, and whether it was "
+        "retracted. check_claim tells you whether a sentence is supported by the abstract "
+        "of the paper it cites. Treat 'not_found' and 'needs_review' as reasons to tell "
+        "the user, not to drop the citation silently."
+    ),
+    version=__version__,
+    lifespan=lifespan,
+)
+
+
+def _http() -> HttpClient:
+    http = state.get("http")
+    if http is None:  # called outside the lifespan, e.g. directly in a script
+        http = state["http"] = HttpClient()
+    return http
+
+
+def _bounded(name: str, value: str, limit: int) -> str:
+    value = (value or "").strip()
+    if not value:
+        raise ToolError(f"{name} is empty")
+    if len(value) > limit:
+        raise ToolError(f"{name} is {len(value)} characters; the limit is {limit}")
+    return value
+
+
+@server.tool(title="Check one reference", annotations=READ_ONLY)
+async def check_reference(reference: str) -> dict[str, Any]:
+    """Check one free-text citation, e.g. 'Smith J, et al. Title. Journal. 2020;12:34-56.'
+
+    Returns verdict (verified, wrong_metadata, not_found, retracted, needs_review),
+    confidence, the matched record, field-by-field differences and an explanation.
+    """
+    ref = _bounded("reference", reference, MAX_CLAIM)
+    result = await _check_reference(_http(), ref)
+    return result.model_dump(mode="json")
+
+
+@server.tool(title="Check a reference list", annotations=READ_ONLY)
+async def check_references(text: str) -> dict[str, Any]:
+    """Check every reference in a pasted reference list or bibliography.
+
+    References are split on numbering and blank lines. At most 50 are checked per call.
+    Returns one result per reference, in order, and counts per verdict.
+    """
+    refs = split_references(_bounded("text", text, MAX_TEXT))
+    if not refs:
+        raise ToolError("no references found in text")
+    if len(refs) > MAX_REFERENCES:
+        raise ToolError(f"{len(refs)} references; the limit is {MAX_REFERENCES} per call")
+    results = await _check_references(refs, _http())
+    counts = Counter(r.verdict.value for r in results)
+    return {
+        "summary": {"total": len(results), **{v.value: counts.get(v.value, 0) for v in Verdict}},
+        "results": [r.model_dump(mode="json") for r in results],
+    }
+
+
+def _model_dir() -> Path:
+    return Path(os.environ.get("CITEPROOF_VERIFIER") or DEFAULT_MODEL_DIR)
+
+
+async def _verifier() -> Any:
+    """Load the verifier once, on first use (torch import and weights take a few seconds)."""
+    async with _verifier_lock:
+        if "verifier" not in state:
+            path = _model_dir()
+            if not (path / "config.json").exists():
+                raise ToolError(
+                    f"claim verifier not found at {path}; train it (kaggle/) or set "
+                    "CITEPROOF_VERIFIER to a checkpoint directory"
+                )
+
+            def load() -> Any:
+                import torch
+
+                from .claims.model import Verifier
+
+                torch.set_num_threads(min(2, os.cpu_count() or 1))  # stay light on laptops
+                return Verifier(path)
+
+            state["verifier"] = await asyncio.to_thread(load)
+        return state["verifier"]
+
+
+def select_evidence(
+    claim: str, text: str, k: int = EVIDENCE_K, strategy: str = "bm25"
+) -> list[str]:
+    """Top-k abstract sentences for the claim, kept in document order.
+
+    strategy: bm25 (keyword), dense (semantic), hybrid (RRF of both) or rerank (hybrid then
+    a cross-encoder). See citeproof.claims.retrieve and bench/results/claims-retrieval.md.
+    """
+    from .claims.bm25 import split_sentences
+    from .claims.retrieve import select
+
+    sentences = split_sentences(text)
+    return [sentences[i] for i in select(claim, sentences, k, strategy)]
+
+
+async def _review(claim: str, evidence: list[str]) -> dict[str, Any]:
+    """Ask the guardrailed LLM judge for a second opinion. Never raises."""
+    import httpx
+
+    from .claims.judge import Config, JudgeError, judge
+
+    try:
+        cfg = Config.from_env()
+    except JudgeError:
+        return {"status": "not_configured"}
+    try:
+        async with httpx.AsyncClient(timeout=120) as client:
+            j = await judge(client, cfg, claim, evidence)
+    except JudgeError as e:
+        return {"status": "error", "kind": e.kind, "error": str(e)}
+    return {
+        "status": "ok",
+        "label": j.label,
+        "trusted": j.trusted,
+        "problems": j.problems,
+        "evidence": j.evidence,
+        "quotes": j.quotes,
+        "reason": j.reason,
+        "model": j.model,
+    }
+
+
+async def _abstract_for(
+    reference: str | None, pmid: str | None
+) -> tuple[str | None, str | None, dict[str, Any] | None]:
+    """(abstract, pmid, citation check) for whichever of reference / pmid was given."""
+    citation = None
+    if not pmid and reference:
+        result = await _check_reference(_http(), _bounded("reference", reference, MAX_CLAIM))
+        citation = {
+            "verdict": result.verdict.value,
+            "explanation": result.explanation,
+            "match": result.match.model_dump(mode="json") if result.match else None,
+        }
+        pmid = result.match.pmid if result.match else None
+    if not pmid:
+        return None, None, citation
+    pmid = pmid.strip().upper().removeprefix("PMID:").strip()
+    if not pmid.isdigit() or len(pmid) > 9:
+        raise ToolError(f"not a PubMed ID: {pmid!r}")
+    try:
+        return await europepmc.abstract(_http(), pmid), pmid, citation
+    except UpstreamError as e:
+        raise ToolError(f"could not fetch the abstract: {e}") from e
+
+
+@server.tool(title="Check a claim against its source", annotations=READ_ONLY)
+async def check_claim(
+    claim: str,
+    reference: str | None = None,
+    pmid: str | None = None,
+    abstract: str | None = None,
+    review: bool = True,
+    retrieval: str | None = None,
+) -> dict[str, Any]:
+    """Does the cited paper support this sentence? Give the citing sentence and one of:
+    abstract (the source text itself), pmid, or reference (a free-text citation, which is
+    resolved to a PubMed record first).
+
+    Returns label SUPPORTS, MISREPRESENTS or UNRELATED from the fine-tuned verifier, its
+    calibrated probabilities, the abstract sentences it read, and needs_review. Only the
+    abstract is checked: a claim about a result reported only in the full text can come
+    back UNRELATED. With review=true and an LLM key configured, uncertain or MISREPRESENTS
+    verdicts get a second opinion that must quote the abstract verbatim; disagreement sets
+    needs_review instead of overriding the verifier.
+
+    retrieval picks the evidence sentences: bm25, dense, hybrid or rerank. Leave it unset to
+    use the strategy the loaded model was trained on (recommended).
+    """
+    claim = _bounded("claim", claim, MAX_CLAIM)
+    citation = None
+    if abstract:
+        text: str | None = _bounded("abstract", abstract, MAX_ABSTRACT)
+    elif pmid or reference:
+        text, pmid, citation = await _abstract_for(reference, pmid)
+    else:
+        raise ToolError("give one of abstract, pmid or reference")
+
+    out: dict[str, Any] = {"claim": claim, "pmid": pmid, "citation": citation}
+    if not text:
+        why = "the cited paper was not found" if pmid is None else "the record has no abstract"
+        return {**out, "status": "no_source_text", "explanation": why, "needs_review": True}
+
+    if retrieval is not None and retrieval not in STRATEGIES:
+        raise ToolError(f"retrieval must be one of {', '.join(STRATEGIES)}")
+    verifier = await _verifier()
+    trained_on = getattr(verifier, "retrieval", DEFAULT_RETRIEVAL)
+    retrieval = retrieval or trained_on  # default: what the model was trained on
+    evidence = await asyncio.to_thread(select_evidence, claim, text, EVIDENCE_K, retrieval)
+    if not evidence:
+        return {
+            **out,
+            "status": "no_source_text",
+            "explanation": "abstract too short",
+            "needs_review": True,
+        }
+
+    pred = (await asyncio.to_thread(verifier.predict, [claim], [evidence]))[0]
+    confidence = pred.probs[pred.label]
+    unsure = pred.label == "MISREPRESENTS" or confidence < REVIEW_TAU
+
+    reviewer = await _review(claim, evidence) if review and unsure else None
+    if reviewer is None:
+        needs_review = unsure
+    else:
+        needs_review = not (
+            reviewer["status"] == "ok" and reviewer["trusted"] and reviewer["label"] == pred.label
+        )
+    return {
+        **out,
+        "status": "ok",
+        "label": pred.label,
+        "confidence": confidence,
+        "probabilities": pred.probs,
+        "evidence": evidence,
+        "needs_review": needs_review,
+        "reviewer": reviewer,
+        "scope": "abstract only",
+        "retrieval": retrieval,
+        "model_trained_on": trained_on,
+    }
+
+
+def main() -> None:
+    # httpx logs every request URL at INFO, query string included (NCBI api_key, email);
+    # keep that out of client logs. stdout stays reserved for the MCP protocol.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    server.run("stdio")
+
+
+if __name__ == "__main__":
+    main()

@@ -31,9 +31,11 @@ def render(results: list[CitationResult]) -> str:
         lines.append(f"    cited:   {r.reference.raw[:160]}")
         if r.match:
             m = r.match
-            ids = ", ".join(x for x in (
-                f"doi:{m.doi}" if m.doi else "", f"PMID:{m.pmid}" if m.pmid else ""
-            ) if x)
+            ids = ", ".join(
+                x
+                for x in (f"doi:{m.doi}" if m.doi else "", f"PMID:{m.pmid}" if m.pmid else "")
+                if x
+            )
             lines.append(f"    found:   {m.title[:140]} ({m.year}) {ids}")
         for d in r.diffs:
             lines.append(f"    differs: {d.field}: cited {d.cited!r}, actual {d.actual!r}")
@@ -59,8 +61,9 @@ def _read(path: str | None) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="citeproof", description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        prog="citeproof", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("file", nargs="?", help="text file with references (default: stdin)")
     p.add_argument("--json", action="store_true", help="print machine-readable JSON")
     args = p.parse_args(argv)

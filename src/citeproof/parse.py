@@ -44,10 +44,47 @@ APA_YEAR_RE = re.compile(r"\(((?:18|19|20)\d{2})[a-z]?(?:,[^)]*)?\)")
 LIST_MARKER_RE = re.compile(
     r"^\s*(?:\[\d{1,3}\]\s*|\d{1,3}[.)](?:\s+|(?=[A-Z]))|\d{1,3}\t\s*|[-*•–—·▪◦‣]\s+)"
 )
-_PARTICLES = {"van", "von", "der", "den", "de", "del", "della", "di", "da", "du", "dos",
-              "das", "le", "la", "ten", "ter", "vander", "op"}
-_ABBREV = {"vs", "e.g", "i.e", "st", "dr", "mr", "mrs", "ms", "no", "nos", "vol", "fig",
-           "cf", "approx", "ca", "spp", "sp", "var", "subsp"}
+_PARTICLES = {
+    "van",
+    "von",
+    "der",
+    "den",
+    "de",
+    "del",
+    "della",
+    "di",
+    "da",
+    "du",
+    "dos",
+    "das",
+    "le",
+    "la",
+    "ten",
+    "ter",
+    "vander",
+    "op",
+}
+_ABBREV = {
+    "vs",
+    "e.g",
+    "i.e",
+    "st",
+    "dr",
+    "mr",
+    "mrs",
+    "ms",
+    "no",
+    "nos",
+    "vol",
+    "fig",
+    "cf",
+    "approx",
+    "ca",
+    "spp",
+    "sp",
+    "var",
+    "subsp",
+}
 
 
 def _clean_doi(doi: str) -> str:
@@ -96,9 +133,11 @@ def split_references(text: str) -> list[str]:
     nonblank = [ln for ln in lines if ln.strip()]
     base_indent = min((len(ln) - len(ln.lstrip()) for ln in nonblank), default=0)
     # blank-line separated input where references wrap across lines
-    blank_mode = numbered < 2 and any(not ln.strip() for ln in lines) and len(
-        [b for b in re.split(r"\n\s*\n", text.strip()) if b.strip()]
-    ) < len(nonblank)
+    blank_mode = (
+        numbered < 2
+        and any(not ln.strip() for ln in lines)
+        and len([b for b in re.split(r"\n\s*\n", text.strip()) if b.strip()]) < len(nonblank)
+    )
     for ln in lines:
         if not ln.strip():
             if current:
@@ -157,7 +196,7 @@ def _split_points(text: str) -> list[tuple[int, int]]:
             if tok.lower().rstrip(".") in _ABBREV:
                 continue
             core = tok.rstrip(",;")
-            if re.fullmatch(r"[A-Z]", core) and re.match(r"[A-Z]\.", text[m.end():]):
+            if re.fullmatch(r"[A-Z]", core) and re.match(r"[A-Z]\.", text[m.end() :]):
                 continue  # "J. D. & Crick": initial followed by another initial
             if not (re.search(r"[a-z0-9\])]$", core) or re.fullmatch(r"[A-Z0-9\-]{1,8}", core)):
                 continue
@@ -203,7 +242,7 @@ def _title(raw: str) -> str | None:
     # only use the APA branch when "(2021)" sits near the start; Nature-style refs
     # end with "(2021)." and used to yield an empty title.
     if apa:
-        rest = text[apa.end():].lstrip(" .")
+        rest = text[apa.end() :].lstrip(" .")
         segs = _segments(rest)
         if segs:
             return segs[0].strip(" .") or None
@@ -247,9 +286,13 @@ def parse_reference(raw: str) -> ParsedReference:
     pmcid_m = PMCID_RE.search(raw)
     title = _title(raw)
     novol = _strip_ids(raw)
-    vp = (VOL_PAGE_RE.search(novol) or IEEE_VOL_PAGE_RE.search(novol)
-          or CHICAGO_VOL_PAGE_RE.search(novol) or APA_VOL_PAGE_RE.search(novol)
-          or NATURE_VOL_PAGE_RE.search(novol))
+    vp = (
+        VOL_PAGE_RE.search(novol)
+        or IEEE_VOL_PAGE_RE.search(novol)
+        or CHICAGO_VOL_PAGE_RE.search(novol)
+        or APA_VOL_PAGE_RE.search(novol)
+        or NATURE_VOL_PAGE_RE.search(novol)
+    )
     return ParsedReference(
         raw=raw,
         doi=_clean_doi(doi_m.group(1)) if doi_m else None,

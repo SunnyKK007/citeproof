@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "citeproof"
 version = "0.1.0"
-description = "Check biomedical citations: does the paper exist, are the details right, is it retracted, and does it support the claim."
+description = "Check biomedical citations: does the paper exist, are the details right, and has it been retracted or corrected."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -19,10 +19,12 @@ dependencies = [
 
 [project.optional-dependencies]
 api = ["fastapi>=0.115", "uvicorn>=0.30"]
-dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "ruff>=0.6", "mypy>=1.11", "fastapi>=0.115"]
+mcp = ["mcp>=2.3,<3"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "ruff>=0.6", "mypy>=1.11", "fastapi>=0.115", "mcp>=2.3,<3"]
 
 [project.scripts]
 citeproof = "citeproof.cli:main"
+citeproof-mcp = "citeproof.mcp_server:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/citeproof"]
@@ -37,9 +39,17 @@ addopts = "-m 'not live'"
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+extend-exclude = ["kaggle/*.ipynb"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/citeproof/bench/evaluate.py" = ["E501"]  # markdown table rows
+
+[[tool.mypy.overrides]]
+module = ["citeproof.claims.*"]
+disallow_untyped_calls = false  # transformers is untyped
 
 [tool.mypy]
 python_version = "3.11"

@@ -13,7 +13,7 @@ import pytest
 from citeproof.http import Cache, HttpClient, RateLimiter, UpstreamError, backoff, bucket_for
 from citeproof.parse import parse_reference
 from citeproof.resolve import check_reference, gather_candidates
-from citeproof.sources import crossref, europepmc, pubmed
+from citeproof.sources import crossref, doiorg, europepmc, pubmed
 
 
 def client(handler, tmp_path: Path | None = None) -> HttpClient:  # type: ignore[no-untyped-def]
@@ -113,8 +113,9 @@ def test_cache_survives_locked_database(tmp_path: Path) -> None:
 
 def test_api_key_is_redacted_in_httpx_logs(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.INFO, logger="httpx"):
-        logging.getLogger("httpx").info('HTTP Request: GET %s "%s"',
-                                        "https://x/?api_key=SECRET&x=1", "HTTP/1.1 200 OK")
+        logging.getLogger("httpx").info(
+            'HTTP Request: GET %s "%s"', "https://x/?api_key=SECRET&x=1", "HTTP/1.1 200 OK"
+        )
     assert "SECRET" not in caplog.text and "REDACTED" in caplog.text
 
 
@@ -124,8 +125,10 @@ async def test_pubmed_summaries_are_batched() -> None:
     def handler(req: httpx.Request) -> httpx.Response:
         ids = req.url.params["id"].split(",")
         seen.append(req.url.params["id"])
-        return httpx.Response(200, json={"result": {
-            "uids": ids, **{i: {"uid": i, "title": f"Paper {i}"} for i in ids}}})
+        return httpx.Response(
+            200,
+            json={"result": {"uids": ids, **{i: {"uid": i, "title": f"Paper {i}"} for i in ids}}},
+        )
 
     http = client(handler)
     out = await asyncio.gather(*(pubmed.summaries(http, [str(i)]) for i in range(1, 6)))
@@ -138,19 +141,25 @@ async def test_failed_sources_are_named(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr("citeproof.http.backoff", lambda *_: 0.0)
     http = client(lambda req: httpx.Response(400))
     ref = parse_reference("Smith J. A paper about things that matter. Lancet. 2020;1:1-2.")
-    cands, failed = await gather_candidates(http, ref)
-    assert cands == [] and failed == ["crossref", "europepmc", "pubmed"]
+    found = await gather_candidates(http, ref)
+    assert found.candidates == [] and found.failed == ["crossref", "europepmc", "pubmed"]
     res = await check_reference(http, ref.raw)
     assert res.verdict.value == "needs_review"
     await http.aclose()
 
 
 def test_crossref_record_flags() -> None:
-    rec = crossref.to_record({
-        "title": ["X"], "DOI": "10.1/X", "author": None, "page": "583–589",
-        "issued": {"date-parts": [[None]]}, "published": {"date-parts": [[2020]]},
-        "updated-by": [{"type": "expression_of_concern"}, {"type": "withdrawal"}],
-    })
+    rec = crossref.to_record(
+        {
+            "title": ["X"],
+            "DOI": "10.1/X",
+            "author": None,
+            "page": "583–589",
+            "issued": {"date-parts": [[None]]},
+            "published": {"date-parts": [[2020]]},
+            "updated-by": [{"type": "expression_of_concern"}, {"type": "withdrawal"}],
+        }
+    )
     assert rec is not None
     assert rec.is_retracted and rec.notices == ["expression_of_concern"]
     assert rec.first_page == "583" and rec.year == 2020 and rec.authors == []
@@ -178,12 +187,19 @@ def test_europepmc_authors_are_robust() -> None:
 
 
 def test_pubmed_record_reads_retraction_links_and_group_authors() -> None:
-    rec = pubmed.to_record({
-        "uid": "1", "title": "T", "pubtype": None, "articleids": None,
-        "authors": [{"name": "Some Study Group", "authtype": "CollectiveName"},
-                    {"name": "van der Berg J", "authtype": "Author"}],
-        "references": [{"reftype": "Retraction in"}, {"reftype": "Expression of concern in"}],
-    })
+    rec = pubmed.to_record(
+        {
+            "uid": "1",
+            "title": "T",
+            "pubtype": None,
+            "articleids": None,
+            "authors": [
+                {"name": "Some Study Group", "authtype": "CollectiveName"},
+                {"name": "van der Berg J", "authtype": "Author"},
+            ],
+            "references": [{"reftype": "Retraction in"}, {"reftype": "Expression of concern in"}],
+        }
+    )
     assert rec is not None
     assert rec.authors == ["van der Berg"]
     assert rec.is_retracted and rec.notices == ["expression_of_concern"]
@@ -193,3 +209,93 @@ def test_pubmed_title_query_tags_every_word() -> None:
     assert pubmed.title_query("The effect of metformin on diabetes") == (
         "effect[ti] AND metformin[ti] AND diabetes[ti]"
     )
+
+
+def _pubmed_and_crossref(hits: list[str]):  # type: ignore[no-untyped-def]
+    """Mock upstreams: PubMed knows AlphaFold, Crossref has its DOI record."""
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        url = str(req.url)
+        hits.append(url)
+        if "esearch.fcgi" in url:
+            return httpx.Response(200, json={"esearchresult": {"idlist": ["34265844"]}})
+        if "esummary.fcgi" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "result": {
+                        "uids": ["34265844"],
+                        "34265844": {
+                            "uid": "34265844",
+                            "title": "Highly accurate protein structure prediction with AlphaFold.",
+                            "authors": [{"name": "Jumper J", "authtype": "Author"}],
+                            "pubdate": "2021 Aug",
+                            "volume": "596",
+                            "pages": "583-589",
+                            "articleids": [
+                                {"idtype": "doi", "value": "10.1038/s41586-021-03819-2"}
+                            ],
+                        },
+                    }
+                },
+            )
+        if "api.crossref.org/works/" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "message": {
+                        "title": ["Highly accurate protein structure prediction with AlphaFold"],
+                        "DOI": "10.1038/s41586-021-03819-2",
+                        "author": [{"family": "Jumper"}],
+                        "published": {"date-parts": [[2021]]},
+                        "updated-by": [{"type": "correction"}],
+                    }
+                },
+            )
+        return httpx.Response(200, json={"message": {"items": []}, "resultList": {"result": []}})
+
+    return handler
+
+
+async def test_confirmed_by_pubmed_skips_slow_searches() -> None:
+    hits: list[str] = []
+    http = client(_pubmed_and_crossref(hits))
+    res = await check_reference(
+        http,
+        "Jumper J, Evans R. Highly accurate protein structure "
+        "prediction with AlphaFold. Nature. 2021;596:583-589.",
+    )
+    assert res.verdict.value == "verified" and "correction" in res.flags
+    assert not any("query.bibliographic" in u or "ebi.ac.uk" in u for u in hits)
+    assert any("api.crossref.org/works/10.1038" in u for u in hits)  # notices still read
+    assert res.sources_checked == ["crossref", "pubmed"]
+    await http.aclose()
+
+
+async def test_unconfirmed_reference_runs_every_search() -> None:
+    hits: list[str] = []
+    http = client(_pubmed_and_crossref(hits))
+    # cited first author differs, so PubMed's title hit alone is not enough
+    await check_reference(
+        http,
+        "Patel R. Highly accurate protein structure prediction with "
+        "AlphaFold. Nature. 2021;596:583-589.",
+    )
+    assert any("query.bibliographic" in u for u in hits)
+    assert any("ebi.ac.uk" in u for u in hits)
+    await http.aclose()
+
+
+async def test_doi_registry_lookup() -> None:
+    def handler(req: httpx.Request) -> httpx.Response:
+        if "exists" in req.url.path:
+            return httpx.Response(200, json={"responseCode": 1})
+        if "blocked" in req.url.path:
+            return httpx.Response(403, text="<html>bot wall</html>")
+        return httpx.Response(404, json={"responseCode": 100})
+
+    http = client(handler)
+    assert await doiorg.registered(http, "10.1/exists") is True
+    assert await doiorg.registered(http, "10.1/missing") is False
+    assert await doiorg.registered(http, "10.1/blocked") is None
+    await http.aclose()

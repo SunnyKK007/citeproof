@@ -48,6 +48,8 @@ class PaperRecord(BaseModel):
     notices: list[str] = Field(default_factory=list)
     # True when this record is itself a notice (retraction notice, erratum), not the work
     is_notice: bool = False
+    # A preprint or repost (Crossref posted-content, Europe PMC preprint), not the journal version
+    is_preprint: bool = False
     url: str | None = None
 
 

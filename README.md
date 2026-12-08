@@ -5,14 +5,14 @@ Check biomedical citations before a reviewer does. Paste a reference list and Ci
 - **Does the paper exist?** It searches PubMed, Crossref and Europe PMC.
 - **Are the details right?** It compares author, year, volume, page, DOI and PMID field by field.
 - **Has it been retracted?** It reads PubMed's retraction links and Crossref's update notices, which include the Retraction Watch database. Expressions of concern and corrections are reported too.
-- **Was it fabricated?** It catches the patterns documented in studies of LLM-made references: real DOIs attached to the wrong paper, real titles with invented authors, references stitched together from two papers, one-word title edits and placeholder text. See [docs/failure-modes.md](docs/failure-modes.md).
+- **Was it fabricated?** It catches the patterns documented in studies of LLM-made references: real DOIs attached to the wrong paper, DOIs that were never registered, real titles with invented authors, references stitched together from two papers, one-word title edits and placeholder text. See [docs/failure-modes.md](docs/failure-modes.md).
 - **Does it support your claim?** *(in progress)* It shows the sentence from the paper that supports or contradicts your sentence.
 
 Large language models now produce citations that look real but aren't. CiteProof checks each one against the public record and shows its evidence.
 
 ## Status
 
-Week 1 of a 6-week build. Working now: reference parsing for eight citation styles, the PubMed / Crossref / Europe PMC clients, candidate scoring, verdicts with field-level diffs and machine-readable flags, retraction detection, a CLI and a REST API. 149 tests: 144 offline (including a 65-reference parser regression set), 5 against the live APIs.
+Week 1 of a 6-week build. Working now: reference parsing for eight citation styles, the PubMed / Crossref / Europe PMC clients, candidate scoring, verdicts with field-level diffs and machine-readable flags, retraction detection, a CLI and a REST API. 157 tests: 152 offline (including a 65-reference parser regression set), 5 against the live APIs.
 
 | Stage | What it does | Status |
 |---|---|---|
@@ -56,13 +56,75 @@ Optional environment variables:
 | `CITEPROOF_MAILTO` | Uses Crossref's polite pool (3 parallel queries instead of 1) and identifies you to NCBI. Use a real address. |
 | `CITEPROOF_CACHE` | Path of the SQLite response cache (default `~/.cache/citeproof/http.db`; `:none:` turns it off) |
 | `CITEPROOF_CORS_ORIGINS` | Comma-separated origins allowed to call the API from a browser |
+| `CITEPROOF_VERIFIER` | Checkpoint directory for `check_claim` (default `models/claim-verifier`) |
+| `CITEPROOF_LLM_API_KEY` or `GROQ_API_KEY` | Turns on the LLM reviewer in `check_claim`; read from the environment or a git-ignored `.env` |
+
+### MCP server
+
+CiteProof also runs as an [MCP](https://modelcontextprotocol.io) server, so an assistant
+such as Claude can check citations before it presents them. Install with
+`pip install -e ".[mcp]"`; the `citeproof-mcp` command starts the server over stdio.
+
+| Tool | Input | Returns |
+|---|---|---|
+| `check_reference` | one free-text reference | verdict (verified, wrong_metadata, not_found, retracted, needs_review), matched record, field differences |
+| `check_references` | a pasted reference list (at most 50) | one result per reference and counts per verdict |
+| `check_claim` | a citing sentence plus `pmid`, `reference` or `abstract` | SUPPORTS / MISREPRESENTS / UNRELATED from the fine-tuned verifier, calibrated probabilities, the abstract sentences it read, `needs_review` |
+
+All three tools are marked read-only. `check_claim` reads the abstract only, so a claim
+about a result reported only in the full text can come back UNRELATED. When an LLM key is
+set, claims the verifier is unsure about (top probability below 0.5, or MISREPRESENTS) get
+a second opinion from the guardrailed LLM judge. The judge never replaces the verifier's
+label: if it disagrees, or its quotes are not found verbatim in the abstract, the result is
+marked `needs_review`.
+
+### Evidence retrieval: keyword, semantic, hybrid, reranked
+
+The verifier reads 8 sentences of the cited abstract, so which 8 matters. `check_claim`
+takes `retrieval` = `bm25` (keyword, default), `dense` (semantic, bge-small embeddings),
+`hybrid` (reciprocal rank fusion of both) or `rerank` (hybrid top 20 rescored by a
+cross-encoder). On Citation-Integrity's annotated evidence sentences
+([full report](bench/results/claims-retrieval.md)):
+
+| Test, 487 claims | Gold sentence in top 8 | Verifier macro-F1 |
+|---|---|---|
+| bm25 | 54.2% | **0.488** |
+| dense | 59.1% | |
+| **hybrid** | **64.9%** (p = 2.5e-7 vs bm25) | 0.471 |
+| hybrid + rerank | 63.2% | 0.476 |
+
+Hybrid search finds the right evidence far more often, but better evidence did not
+improve verdicts. A verifier retrained on hybrid evidence
+([`kaggle/citeproof_claim_verifier_hybrid.ipynb`](kaggle/citeproof_claim_verifier_hybrid.ipynb),
+`train.py --retrieval hybrid`) scored test macro-F1 0.472 vs 0.488, a difference that is not
+significant (paired bootstrap 95% CI -0.053 to +0.024). Even with the gold evidence handed to
+the model, test macro-F1 is about 0.49: the limit is classifying MISREPRESENTS, not finding
+evidence. So bm25 stays the default. Each checkpoint records its retrieval in `results.json`,
+and `check_claim` uses that strategy unless told otherwise.
+
+Claude Code:
+
+```bash
+claude mcp add citeproof -- /path/to/citeproof/.venv/bin/citeproof-mcp
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "citeproof": { "command": "/path/to/citeproof/.venv/bin/citeproof-mcp" }
+  }
+}
+```
 
 ## How matching works
 
 1. **Parse.** Pull the DOI, PMID and PMCID out with regular expressions, plus a best guess at title, first author, year, volume and page.
-2. **Search everywhere at once.** Look up the identifiers directly, send the raw string to Crossref's bibliographic search, and search PubMed and Europe PMC by title, all in parallel.
+2. **Fast lookups first.** Look up the cited DOI, PMID and PMCID directly and search PubMed by title, in parallel. If that already confirms the paper (title, first author, year and every cited identifier agree), only Crossref's record for the DOI is fetched, for retraction and correction notices.
+   Otherwise, **search everywhere:** send the raw string to Crossref's bibliographic search and search Europe PMC by title. If a cited DOI matches nothing, ask the Handle System whether it is registered at all (this covers DataCite DOIs such as arXiv and Zenodo, not just Crossref).
 3. **Validate.** Re-score every candidate on title similarity (weighted highest), first author, year, volume and page. This "search, then validate" approach is the one Crossref found beats parse-then-match.
-4. **Decide.** The verdict is one of `verified`, `wrong_metadata`, `retracted`, `not_found` or `needs_review`, plus flags such as `identifier_mismatch`, `author_mismatch`, `chimeric`, `placeholder`, `expression_of_concern`, `year_off_by_one` and `incomplete`.
+4. **Decide.** The verdict is one of `verified`, `wrong_metadata`, `retracted`, `not_found` or `needs_review`, plus flags such as `identifier_mismatch`, `doi_not_registered`, `doi_outside_index`, `author_mismatch`, `chimeric`, `placeholder`, `preprint_only`, `expression_of_concern`, `correction`, `year_off_by_one` and `incomplete`.
    - A reference that matches nothing is reported as "not found in PubMed, Crossref or Europe PMC", never as "fake", because absence from three indexes is evidence, not proof.
    - If a source could not be reached, the result says so in `sources_failed`. An outage is never reported as a fabrication.
 
@@ -71,6 +133,8 @@ Rules that keep false alarms down:
 - Compound surnames such as "De Luca" or "van der Berg" match, and so do en-dash page ranges.
 - British and American spellings match, and so do Greek letters written out as words.
 - A retracted paper's replacement, or another paper with the same title, never inherits its retraction.
+- If the only indexed copy is a later preprint or repost (common for conference papers), a year difference is reported as "check by hand", not as wrong details.
+- A DOI registered outside the three indexes (arXiv, Zenodo, datasets) is never reported as "not found".
 
 Each upstream source and request type has its own rate and concurrency limit, and responses are cached. PubMed lookups are batched across the whole reference list. Limits and sources are listed in [docs/upstream-limits.md](docs/upstream-limits.md).
 
@@ -84,7 +148,7 @@ ruff check . && mypy src
 
 ## Data and attribution
 
-Metadata comes from the US National Library of Medicine (PubMed), Crossref and Europe PMC. CiteProof is not endorsed by any of them. NLM data may not reflect the most current records.
+Metadata comes from the US National Library of Medicine (PubMed), Crossref and Europe PMC; DOI registration checks use the Handle System proxy. CiteProof is not endorsed by any of them. NLM data may not reflect the most current records.
 
 ## Licence
 

@@ -64,6 +64,11 @@ def test_doi_pointing_to_other_paper_is_flagged() -> None:
 
 
 def test_title_similarity_ignores_case_and_punctuation() -> None:
-    assert title_similarity("Highly accurate protein structure prediction with AlphaFold.",
-                            "highly accurate protein-structure prediction with alphafold") > 0.9
+    assert (
+        title_similarity(
+            "Highly accurate protein structure prediction with AlphaFold.",
+            "highly accurate protein-structure prediction with alphafold",
+        )
+        > 0.9
+    )
     assert title_similarity("Deep learning for cats", "Lifestyle intervention in diabetes") < 0.5

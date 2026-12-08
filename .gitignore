@@ -8,3 +8,9 @@ dist/
 .env
 data/raw/
 *.db
+models/
+bench/results/*-predictions.jsonl
+
+.DS_Store
+# regenerable retrieval caches (python -m citeproof.claims.retrieval_bench)
+bench/results/*-rankings.json

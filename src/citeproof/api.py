@@ -44,7 +44,9 @@ app = FastAPI(title="CiteProof", version=__version__, lifespan=lifespan)
 
 if origins := [o for o in os.getenv("CITEPROOF_CORS_ORIGINS", "").split(",") if o]:
     app.add_middleware(
-        CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_methods=["GET", "POST"],
         allow_headers=["content-type"],
     )
 

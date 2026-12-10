@@ -239,20 +239,22 @@ class HttpClient:
         ttl: float = 7 * 86400,
         body_ok: Callable[[Any], bool] = default_body_ok,
         use_cache: bool = True,
+        as_text: bool = False,
     ) -> Any | None:
         """GET and decode JSON. Returns None on 404. Raises UpstreamError on failure.
 
-        Identical concurrent requests share one upstream call.
+        Identical concurrent requests share one upstream call. as_text=True returns the body
+        as a string instead (for XML endpoints).
         """
         params = dict(params or {})
-        key = Cache.key(url, params)
+        key = Cache.key(url, {**params, "_as_text": True} if as_text else params)
         cache = self.cache if use_cache else None
         if cache and (hit := cache.get(key, ttl)) is not None:
             return None if hit == _NOT_FOUND else hit
         shared = self._inflight.get(key)
         if shared is not None:
             return await asyncio.shield(shared)
-        fut: asyncio.Future[Any] = asyncio.ensure_future(self._fetch(url, params))
+        fut: asyncio.Future[Any] = asyncio.ensure_future(self._fetch(url, params, as_text))
         self._inflight[key] = fut
         fut.add_done_callback(lambda _: self._inflight.pop(key, None))
         body = await asyncio.shield(fut)
@@ -263,7 +265,7 @@ class HttpClient:
                 cache.put(key, body)
         return body
 
-    async def _fetch(self, url: str, params: dict[str, Any]) -> Any | None:
+    async def _fetch(self, url: str, params: dict[str, Any], as_text: bool = False) -> Any | None:
         bucket = bucket_for(url)
         limiter, sem, timeout = self._gate(bucket)
         host = httpx.URL(url).host
@@ -289,6 +291,8 @@ class HttpClient:
                 elif resp.status_code >= 400:
                     raise UpstreamError(f"{host} returned HTTP {resp.status_code}")
                 else:
+                    if as_text:
+                        return resp.text
                     try:
                         return resp.json()
                     except ValueError:
@@ -296,6 +300,13 @@ class HttpClient:
             if attempt < MAX_ATTEMPTS - 1:
                 await asyncio.sleep(backoff(attempt, retry_after))
         raise UpstreamError(f"{host} failed after {MAX_ATTEMPTS} attempts ({reason})")
+
+    async def get_text(
+        self, url: str, params: dict[str, Any] | None = None, ttl: float = 30 * 86400
+    ) -> str | None:
+        """GET a text body (XML). Same caching, rate limits and retries as get_json."""
+        body = await self.get_json(url, params, ttl=ttl, body_ok=lambda _: True, as_text=True)
+        return body if isinstance(body, str) else None
 
     async def aclose(self) -> None:
         await self.client.aclose()

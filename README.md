@@ -12,7 +12,7 @@ Large language models now produce citations that look real but aren't. CiteProof
 
 ## What it does
 
-CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 317 tests: 312 offline (including a 65-reference parser regression set), 5 against the live APIs.
+CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 333 tests: 328 offline (including a 65-reference parser regression set), 5 against the live APIs.
 
 | Component | What it does |
 |---|---|
@@ -68,10 +68,19 @@ such as Claude can check citations before it presents them. Install with
 |---|---|---|
 | `check_reference` | one free-text reference | verdict (verified, wrong_metadata, not_found, retracted, needs_review), matched record, field differences |
 | `check_references` | a pasted reference list (at most 50) | one result per reference and counts per verdict |
-| `check_claim` | a citing sentence plus `pmid`, `reference` or `abstract` | SUPPORTS / MISREPRESENTS / UNRELATED from the fine-tuned verifier, calibrated probabilities, the abstract sentences it read, `needs_review` |
+| `check_claim` | a citing sentence plus `pmid`, `reference` or `abstract`; optional `source="full_text"` | SUPPORTS / MISREPRESENTS / UNRELATED from the fine-tuned verifier, calibrated probabilities, the sentences it read (with their sections for full text), `needs_review` |
 
-All three tools are marked read-only. `check_claim` reads the abstract only, so a claim
-about a result reported only in the full text can come back UNRELATED. When an LLM key is
+All three tools are marked read-only. By default `check_claim` reads the abstract, so a
+claim about a result reported only in the body can come back UNRELATED. With
+`source="full_text"` it reads the whole article from the Europe PMC open-access subset when
+one exists (and falls back to the abstract when not); each evidence sentence then carries its
+section, such as Results or Methods. Text is shown verbatim only when the article has a
+Creative Commons or public-domain licence; for other articles it is still used for scoring,
+but the output gives only the section and a link. The verifier was trained on abstracts and
+full-text accuracy has not been benchmarked yet. Example: for "The study included 31 men and
+25 women with a mean age of about 42 years" (PMC7392264, where these numbers appear only in
+Results), the abstract-only check returns UNRELATED and the full-text check returns SUPPORTS.
+When an LLM key is
 set, claims the verifier is unsure about (top probability below 0.5, or MISREPRESENTS) get
 a second opinion from the guardrailed LLM judge. The judge never replaces the verifier's
 label: if it disagrees, or its quotes are not found verbatim in the abstract, the result is
@@ -206,7 +215,7 @@ ruff check . && mypy src
 
 ## Data and attribution
 
-Metadata comes from the US National Library of Medicine (PubMed), Crossref and Europe PMC. Retraction data comes from the Retraction Watch database, made openly available by Crossref; DOI registration checks use the Handle System proxy. CiteProof is not endorsed by any of them. NLM data may not reflect the most current records.
+Metadata comes from the US National Library of Medicine (PubMed), Crossref and Europe PMC; full text comes from the Europe PMC open-access subset, under each article's own licence. Retraction data comes from the Retraction Watch database, made openly available by Crossref; DOI registration checks use the Handle System proxy. CiteProof is not endorsed by any of them. NLM data may not reflect the most current records.
 
 ## Licence
 

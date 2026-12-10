@@ -39,12 +39,15 @@ from .models import Verdict
 from .parse import split_references
 from .resolve import check_reference as _check_reference
 from .resolve import check_references as _check_references
-from .sources import europepmc
+from .sources import europepmc, fulltext
+
+log = logging.getLogger(__name__)
 
 MAX_REFERENCES = 50
 MAX_TEXT = 100_000  # characters of pasted reference list
 MAX_CLAIM = 2_000
 MAX_ABSTRACT = 20_000
+SOURCES = ("abstract", "full_text")
 EVIDENCE_K = 8  # what the verifier was trained with
 REVIEW_TAU = 0.5  # route to the LLM reviewer below this confidence (chosen on dev)
 STRATEGIES = ("bm25", "dense", "hybrid", "rerank")  # mirrors claims.retrieve, no torch import
@@ -168,10 +171,28 @@ def select_evidence(
     a cross-encoder). See citeproof.claims.retrieve and bench/results/claims-retrieval.md.
     """
     from .claims.bm25 import split_sentences
-    from .claims.retrieve import select
 
     sentences = split_sentences(text)
-    return [sentences[i] for i in select(claim, sentences, k, strategy)]
+    return [sentences[i] for i in _select(claim, sentences, k, strategy)]
+
+
+def _select(claim: str, sentences: list[str], k: int, strategy: str) -> list[int]:
+    from .claims.retrieve import select
+
+    return select(claim, sentences, k, strategy)
+
+
+def full_text_sentences(ft: fulltext.FullText) -> tuple[list[str], list[str]]:
+    """(sentences, section of each sentence) of an article's full text."""
+    from .claims.bm25 import split_sentences
+
+    sentences: list[str] = []
+    sections: list[str] = []
+    for passage in ft.passages:
+        for sentence in split_sentences(passage.text):
+            sentences.append(sentence)
+            sections.append(passage.section)
+    return sentences, sections
 
 
 async def _review(claim: str, evidence: list[str]) -> dict[str, Any]:
@@ -201,10 +222,10 @@ async def _review(claim: str, evidence: list[str]) -> dict[str, Any]:
     }
 
 
-async def _abstract_for(
+async def _resolve_pmid(
     reference: str | None, pmid: str | None
-) -> tuple[str | None, str | None, dict[str, Any] | None]:
-    """(abstract, pmid, citation check) for whichever of reference / pmid was given."""
+) -> tuple[str | None, dict[str, Any] | None]:
+    """(pmid, citation check) for whichever of reference / pmid was given."""
     citation = None
     if not pmid and reference:
         result = await _check_reference(_http(), _bounded("reference", reference, MAX_CLAIM))
@@ -215,14 +236,28 @@ async def _abstract_for(
         }
         pmid = result.match.pmid if result.match else None
     if not pmid:
-        return None, None, citation
+        return None, citation
     pmid = pmid.strip().upper().removeprefix("PMID:").strip()
     if not pmid.isdigit() or len(pmid) > 9:
         raise ToolError(f"not a PubMed ID: {pmid!r}")
+    return pmid, citation
+
+
+async def _abstract(pmid: str) -> str | None:
     try:
-        return await europepmc.abstract(_http(), pmid), pmid, citation
+        return await europepmc.abstract(_http(), pmid)
     except UpstreamError as e:
         raise ToolError(f"could not fetch the abstract: {e}") from e
+
+
+async def _full_text(pmid: str) -> fulltext.FullText | None:
+    """Open-access full text, or None if Europe PMC does not hold it (or is down)."""
+    try:
+        ft = await fulltext.for_pmid(_http(), pmid)
+    except (UpstreamError, ValueError) as e:
+        log.warning("full text unavailable for PMID %s: %s", pmid, e)
+        return None
+    return ft if ft and ft.passages else None
 
 
 @server.tool(title="Check a claim against its source", annotations=READ_ONLY)
@@ -233,46 +268,70 @@ async def check_claim(
     abstract: str | None = None,
     review: bool = True,
     retrieval: str | None = None,
+    source: str = "abstract",
 ) -> dict[str, Any]:
     """Does the cited paper support this sentence? Give the citing sentence and one of:
     abstract (the source text itself), pmid, or reference (a free-text citation, which is
     resolved to a PubMed record first).
 
     Returns label SUPPORTS, MISREPRESENTS or UNRELATED from the fine-tuned verifier, its
-    calibrated probabilities, the abstract sentences it read, and needs_review. Only the
-    abstract is checked: a claim about a result reported only in the full text can come
-    back UNRELATED. With review=true and an LLM key configured, uncertain or MISREPRESENTS
-    verdicts get a second opinion that must quote the abstract verbatim; disagreement sets
-    needs_review instead of overriding the verifier.
+    calibrated probabilities, the sentences it read, and needs_review. With review=true and
+    an LLM key configured, uncertain or MISREPRESENTS verdicts get a second opinion that
+    must quote the evidence verbatim; disagreement sets needs_review instead of overriding
+    the verifier.
+
+    source: "abstract" (default) or "full_text". full_text reads the whole open-access
+    article from Europe PMC when it is available (and falls back to the abstract when it
+    is not); evidence sentences then carry their section. Text from articles without an
+    open licence is used for scoring but withheld from the output. The verifier was trained
+    on abstracts, so full-text verdicts are less tested than abstract ones.
 
     retrieval picks the evidence sentences: bm25, dense, hybrid or rerank. Leave it unset to
     use the strategy the loaded model was trained on (recommended).
     """
     claim = _bounded("claim", claim, MAX_CLAIM)
+    if source not in SOURCES:
+        raise ToolError(f"source must be one of {', '.join(SOURCES)}")
+    if retrieval is not None and retrieval not in STRATEGIES:
+        raise ToolError(f"retrieval must be one of {', '.join(STRATEGIES)}")
     citation = None
+    ft: fulltext.FullText | None = None
+    text: str | None = None
     if abstract:
-        text: str | None = _bounded("abstract", abstract, MAX_ABSTRACT)
+        if source == "full_text":
+            raise ToolError("source=full_text needs pmid or reference, not abstract text")
+        text = _bounded("abstract", abstract, MAX_ABSTRACT)
     elif pmid or reference:
-        text, pmid, citation = await _abstract_for(reference, pmid)
+        pmid, citation = await _resolve_pmid(reference, pmid)
+        if pmid and source == "full_text":
+            ft = await _full_text(pmid)
+        if pmid and ft is None:
+            text = await _abstract(pmid)
     else:
         raise ToolError("give one of abstract, pmid or reference")
 
     out: dict[str, Any] = {"claim": claim, "pmid": pmid, "citation": citation}
-    if not text:
+    if ft is None and not text:
         why = "the cited paper was not found" if pmid is None else "the record has no abstract"
         return {**out, "status": "no_source_text", "explanation": why, "needs_review": True}
 
-    if retrieval is not None and retrieval not in STRATEGIES:
-        raise ToolError(f"retrieval must be one of {', '.join(STRATEGIES)}")
     verifier = await _verifier()
     trained_on = getattr(verifier, "retrieval", DEFAULT_RETRIEVAL)
     retrieval = retrieval or trained_on  # default: what the model was trained on
-    evidence = await asyncio.to_thread(select_evidence, claim, text, EVIDENCE_K, retrieval)
+    sections: list[str] | None = None
+    if ft is not None:
+        sentences, all_sections = full_text_sentences(ft)
+        picked = await asyncio.to_thread(_select, claim, sentences, EVIDENCE_K, retrieval)
+        evidence = [sentences[i] for i in picked]
+        sections = [all_sections[i] for i in picked]
+    else:
+        assert text is not None
+        evidence = await asyncio.to_thread(select_evidence, claim, text, EVIDENCE_K, retrieval)
     if not evidence:
         return {
             **out,
             "status": "no_source_text",
-            "explanation": "abstract too short",
+            "explanation": "source text too short",
             "needs_review": True,
         }
 
@@ -287,7 +346,7 @@ async def check_claim(
         needs_review = not (
             reviewer["status"] == "ok" and reviewer["trusted"] and reviewer["label"] == pred.label
         )
-    return {
+    result: dict[str, Any] = {
         **out,
         "status": "ok",
         "label": pred.label,
@@ -300,6 +359,21 @@ async def check_claim(
         "retrieval": retrieval,
         "model_trained_on": trained_on,
     }
+    if source == "full_text" and ft is None:
+        result["scope"] = "abstract only (no open-access full text in Europe PMC)"
+    if ft is not None:
+        result.update(
+            scope="full text",
+            evidence_sections=sections,
+            full_text={"pmcid": ft.pmcid, "licence": ft.licence, "url": ft.url},
+        )
+        if not ft.open_licence:  # used for scoring, not redistributed
+            result["evidence"] = [fulltext.WITHHELD] * len(evidence)
+            if reviewer:
+                result["reviewer"] = {
+                    k: v for k, v in reviewer.items() if k not in {"evidence", "quotes", "reason"}
+                }
+    return result
 
 
 def main() -> None:

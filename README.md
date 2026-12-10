@@ -12,7 +12,7 @@ Large language models now produce citations that look real but aren't. CiteProof
 
 ## What it does
 
-CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. It runs as a CLI, a REST API and an MCP server. 238 tests: 233 offline (including a 65-reference parser regression set), 5 against the live APIs.
+CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 248 tests: 243 offline (including a 65-reference parser regression set), 5 against the live APIs.
 
 | Component | What it does |
 |---|---|
@@ -20,6 +20,7 @@ CiteProof parses references in eight citation styles, looks them up in PubMed, C
 | Claim verifier | Fine-tuned BioLinkBERT judges claim support from the cited abstract (test micro-F1 0.55 on Citation-Integrity) |
 | LLM judge | Uncertain claims get a second opinion that must quote the abstract verbatim; disagreements are flagged, never overwritten |
 | MCP server | Use CiteProof from Claude, Cursor and other MCP clients |
+| Data pipeline | Daily PubMed update files and Retraction Watch into a bronze, silver and gold lake with quality gates; publishes the retraction index |
 
 ## Quick start
 
@@ -116,6 +117,33 @@ Claude Desktop (`claude_desktop_config.json`):
 }
 ```
 
+## Daily data pipeline
+
+```
+PubMed update files (daily, MD5-verified)   --+
+                                              +--> bronze --> silver --> gold
+Retraction Watch CSV (daily, SHA-256)       --+    raw files  Parquet    records, notices, status (Parquet)
+                                                                         retractions.sqlite (checker's index)
+```
+
+- **Bronze** keeps the raw files exactly as published. PubMed files are checked against the MD5 NCBI posts beside them; Retraction Watch snapshots get a SHA-256 so an unchanged day is not stored twice.
+- **Silver** streams the XML with `iterparse` (a 60 MB file never sits in memory) into typed Parquet, reading only each record's own identifiers, not those of the papers it cites.
+- **Gold** is three SQL models run in DuckDB ([`pipeline/sql/`](src/citeproof/pipeline/sql)): the latest version of each record after later files and `DeleteCitation`s, every editorial notice from both sources keyed by the original work, and the current status per identifier, where a reinstatement dated after the last retraction clears it.
+- **Quality gates** run after every layer and stop the run on failure: row counts (a truncated download fails), unique keys, identifier formats and coverage, date parsing, notice types, freshness, and a reconciliation check that no Retraction Watch retraction is lost between silver and gold. The first real run caught journal issues dated 2028 and the year bound was widened on that evidence.
+- **Schedule:** [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) runs daily, writes a run summary, and publishes `retractions.sqlite` to the [`retraction-index` release](https://github.com/SunnyKK007/citeproof/releases/tag/retraction-index). A failed gate fails the job.
+
+```bash
+pip install -e ".[pipeline]"
+citeproof-pipeline run --pubmed-files 3   # about 50 s for 3 files + Retraction Watch on a laptop
+citeproof-pipeline status                 # rows and checks of the last run
+citeproof-pipeline lookup 10.1016/s0140-6736(97)11096-0
+citeproof-pipeline install-index          # or: citeproof-pipeline fetch-index (no build needed)
+```
+
+The checker reads the index from `~/.cache/citeproof/retractions.sqlite` (or `$CITEPROOF_RETRACTION_INDEX`) and works as before without it. A reference matched only through the index gets the flag `retraction_index`.
+
+**What the index adds** ([report](bench/results/retraction-coverage.md)): on 300 randomly sampled Retraction Watch retractions, the live sources already flagged 296 (98.7%, 95% CI 96.6-99.5%), because Crossref now carries Retraction Watch data. The index caught the remaining 4 and answers in under a millisecond without the network, against a median 1.1 s live lookup, so retraction status survives a Crossref outage.
+
 ## How matching works
 
 1. **Parse.** Pull the DOI, PMID and PMCID out with regular expressions, plus a best guess at title, first author, year, volume and page.
@@ -146,7 +174,7 @@ ruff check . && mypy src
 
 ## Data and attribution
 
-Metadata comes from the US National Library of Medicine (PubMed), Crossref and Europe PMC; DOI registration checks use the Handle System proxy. CiteProof is not endorsed by any of them. NLM data may not reflect the most current records.
+Metadata comes from the US National Library of Medicine (PubMed), Crossref and Europe PMC. Retraction data comes from the Retraction Watch database, made openly available by Crossref; DOI registration checks use the Handle System proxy. CiteProof is not endorsed by any of them. NLM data may not reflect the most current records.
 
 ## Licence
 

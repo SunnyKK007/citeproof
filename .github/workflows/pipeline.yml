@@ -1,0 +1,52 @@
+name: pipeline
+# Daily lake build. NCBI posts each PubMed update file in the US afternoon; this runs after it.
+# The run fails (and GitHub notifies the owner) if any data-quality check fails.
+on:
+  schedule:
+    - cron: "15 22 * * *"
+  workflow_dispatch:
+    inputs:
+      pubmed_files:
+        description: "Newest N PubMed update files to process"
+        default: "3"
+permissions:
+  contents: write  # to publish the index as a release asset
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[pipeline]"
+      - name: Build lake
+        env:
+          CITEPROOF_MAILTO: ${{ secrets.CITEPROOF_MAILTO }}
+        run: citeproof-pipeline run --pubmed-files "${{ inputs.pubmed_files || '3' }}"
+      - name: Summary
+        if: always()
+        run: |
+          citeproof-pipeline status | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lake-report
+          path: |
+            data/lake/gold/quality.json
+            data/lake/manifest.json
+          retention-days: 30
+      - name: Publish index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view retraction-index >/dev/null 2>&1 || \
+            gh release create retraction-index --title "Retraction index (daily)" \
+              --notes "Built daily by the pipeline workflow from Retraction Watch (via Crossref) and PubMed. Install with: citeproof-pipeline fetch-index"
+          cp data/lake/gold/quality.json quality.json
+          gh release upload retraction-index data/lake/gold/retractions.sqlite quality.json --clobber

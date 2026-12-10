@@ -1,0 +1,100 @@
+"""Offline retraction index, built daily by the data pipeline (citeproof.pipeline).
+
+The index is a small SQLite file mapping a DOI or PMID to its editorial status, merged from
+Retraction Watch and PubMed's own retraction links. It complements the live checks: Retraction
+Watch lists many retractions that neither PubMed nor the publisher's Crossref record marks.
+When no index file exists, lookups return None and the checker works as before.
+
+Location: $CITEPROOF_RETRACTION_INDEX, else ~/.cache/citeproof/retractions.sqlite, else the
+local lake (data/lake/gold/retractions.sqlite).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Status:
+    retracted: bool
+    reinstated: bool
+    expression_of_concern: bool
+    correction: bool
+    retracted_on: str | None
+    sources: tuple[str, ...]
+
+
+def candidates() -> list[Path]:
+    env = os.getenv("CITEPROOF_RETRACTION_INDEX")
+    if env:
+        return [Path(env)]
+    return [
+        Path.home() / ".cache/citeproof/retractions.sqlite",
+        Path.cwd() / "data/lake/gold/retractions.sqlite",
+    ]
+
+
+class RetractionIndex:
+    def __init__(self, path: Path):
+        self.path = path
+        self._db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
+
+    def _get(self, key_type: str, key: str) -> Status | None:
+        row = self._db.execute(
+            "SELECT retracted, reinstated, expression_of_concern, correction, retracted_on, "
+            "sources FROM status WHERE key_type = ? AND key = ?",
+            (key_type, key),
+        ).fetchone()
+        if not row:
+            return None
+        return Status(
+            bool(row[0]),
+            bool(row[1]),
+            bool(row[2]),
+            bool(row[3]),
+            row[4],
+            tuple(s for s in (row[5] or "").split(",") if s),
+        )
+
+    def lookup(self, doi: str | None = None, pmid: str | None = None) -> Status | None:
+        """Status by DOI, else by PMID. DOIs are matched case-insensitively."""
+        hits = [
+            s
+            for s in (
+                self._get("doi", doi.strip().lower()) if doi else None,
+                self._get("pmid", pmid.strip()) if pmid else None,
+            )
+            if s
+        ]
+        if not hits:
+            return None
+        if len(hits) == 1:
+            return hits[0]
+        a, b = hits
+        return Status(
+            a.retracted or b.retracted,
+            a.reinstated and b.reinstated,
+            a.expression_of_concern or b.expression_of_concern,
+            a.correction or b.correction,
+            a.retracted_on or b.retracted_on,
+            tuple(sorted(set(a.sources) | set(b.sources))),
+        )
+
+    def meta(self) -> dict[str, object]:
+        return {k: json.loads(v) for k, v in self._db.execute("SELECT k, v FROM meta")}
+
+
+@lru_cache(maxsize=1)
+def default_index() -> RetractionIndex | None:
+    for p in candidates():
+        if p.exists():
+            try:
+                return RetractionIndex(p)
+            except sqlite3.Error:
+                return None
+    return None

@@ -25,6 +25,7 @@ from rapidfuzz import fuzz
 from .http import HttpClient
 from .models import CitationResult, FieldDiff, PaperRecord, ParsedReference, Verdict
 from .parse import parse_reference, split_references
+from .retractions import default_index
 from .sources import crossref, doiorg, europepmc, pubmed
 
 STRONG_TITLE = 0.90  # title similarity above this means "same paper"
@@ -577,9 +578,37 @@ def judge(
     return result(verdict, best_score, why, match=best, diffs=d)
 
 
+def apply_retraction_index(cands: list[PaperRecord]) -> list[PaperRecord]:
+    """Mark candidates the offline index (Retraction Watch + PubMed links) knows about.
+
+    The live sources miss many retractions: Retraction Watch lists notices that neither
+    PubMed nor the publisher's Crossref record carries. A reinstated paper is not marked.
+    """
+    idx = default_index()
+    if idx is None:
+        return cands
+    out = []
+    for c in cands:
+        st = idx.lookup(c.doi, c.pmid)
+        if st is None:
+            out.append(c)
+            continue
+        notices = list(c.notices)
+        if st.expression_of_concern and "expression_of_concern" not in notices:
+            notices.append("expression_of_concern")
+        if st.correction and "correction" not in notices:
+            notices.append("correction")
+        if st.retracted and not c.is_retracted:
+            notices.append("retraction_index")  # only the offline index knew
+        out.append(c.model_copy(update={"is_retracted": c.is_retracted or st.retracted,
+                                        "notices": notices}))
+    return out
+
+
 async def check_reference(http: HttpClient, raw: str) -> CitationResult:
     ref = parse_reference(raw)
     found = await gather_candidates(http, ref)
+    found = found._replace(candidates=apply_retraction_index(found.candidates))
     registered = None
     if ref.doi and not any((c.doi or "").lower() == ref.doi.lower() for c in found.candidates):
         registered = await doiorg.registered(http, ref.doi)  # a cited DOI nobody indexed

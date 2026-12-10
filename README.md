@@ -6,21 +6,21 @@ Check biomedical citations before a reviewer does. Paste a reference list and Ci
 - **Are the details right?** It compares author, year, volume, page, DOI and PMID field by field.
 - **Has it been retracted?** It reads PubMed's retraction links and Crossref's update notices, which include the Retraction Watch database. Expressions of concern and corrections are reported too.
 - **Was it fabricated?** It catches the patterns documented in studies of LLM-made references: real DOIs attached to the wrong paper, DOIs that were never registered, real titles with invented authors, references stitched together from two papers, one-word title edits and placeholder text. See [docs/failure-modes.md](docs/failure-modes.md).
-- **Does it support your claim?** *(in progress)* It shows the sentence from the paper that supports or contradicts your sentence.
+- **Does it support your claim?** A fine-tuned BioLinkBERT verifier reads the cited abstract and labels the claim SUPPORTS, MISREPRESENTS or UNRELATED, showing the sentences it used.
 
 Large language models now produce citations that look real but aren't. CiteProof checks each one against the public record and shows its evidence.
 
 ## Status
 
-Week 1 of a 6-week build. Working now: reference parsing for eight citation styles, the PubMed / Crossref / Europe PMC clients, candidate scoring, verdicts with field-level diffs and machine-readable flags, retraction detection, a CLI and a REST API. 157 tests: 152 offline (including a 65-reference parser regression set), 5 against the live APIs.
+Working now: reference parsing for eight citation styles, the PubMed / Crossref / Europe PMC clients, candidate scoring, verdicts with field-level diffs and machine-readable flags, retraction detection, the claim-support verifier, a guardrailed LLM second opinion, a CLI, a REST API and an MCP server. 238 tests: 233 offline (including a 65-reference parser regression set), 5 against the live APIs.
 
 | Stage | What it does | Status |
 |---|---|---|
 | 0. Resolve | Find the real paper, diff the metadata, flag retractions | working |
-| 1. Small verifier | Fine-tuned biomedical encoder judges claim support | planned |
-| 2. LLM judge | Hard cases escalated to a frontier model with evidence IDs | planned |
+| 1. Small verifier | Fine-tuned BioLinkBERT judges claim support from the cited abstract (test micro-F1 0.55 on Citation-Integrity) | working |
+| 2. LLM judge | Uncertain claims get a second opinion that must quote the abstract verbatim; disagreements are flagged, never overwritten | working |
+| MCP server | Use CiteProof from Claude, Cursor and other MCP clients | working |
 | Pipeline | Daily PubMed update files and Retraction Watch data into a bronze, silver and gold lake | planned |
-| MCP server | Use CiteProof from Claude, Cursor and other MCP clients | planned |
 | Benchmark | Public measurement of citation hallucination across chatbots | planned |
 
 ## Quick start

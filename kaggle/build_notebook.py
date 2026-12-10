@@ -100,9 +100,39 @@ assert cap[0] >= 7, f"GPU compute capability {cap} unsupported; choose GPU T4 x2
 import json, os
 from pathlib import Path
 
+import zipfile
+
+ROOTS = [Path("/kaggle/input")]
+
+def _walk(root):
+    for d, _, files in os.walk(root, followlinks=True):
+        if "__MACOSX" in d:
+            continue
+        for f in files:
+            yield Path(d) / f
+
+# Kaggle normally unpacks an uploaded zip, but a zip inside the upload stays packed: unpack it.
+for z in [p for p in _walk("/kaggle/input") if p.suffix == ".zip"]:
+    dest = Path("/tmp/citeproof/unzipped") / z.stem
+    if not dest.exists():
+        print("unpacking", z)
+        zipfile.ZipFile(z).extractall(dest)
+    ROOTS.append(dest)
+
+def _show_inputs():
+    print("Files under /kaggle/input (first 60):")
+    for i, p in enumerate(_walk("/kaggle/input")):
+        if i == 60:
+            print("  ...")
+            break
+        print("  ", p)
+
 def find(name):
-    hits = sorted(p for p in Path("/kaggle/input").rglob(name) if "__MACOSX" not in p.parts)
-    assert hits, f"{name} not found under /kaggle/input: add your data dataset as an input"
+    hits = sorted(p for r in ROOTS for p in _walk(r) if p.name == name)
+    if not hits:
+        _show_inputs()
+    assert hits, (f"{name} not found under /kaggle/input. Check the Input panel lists your "
+                  "dataset (Add Input > Your Datasets) and that it holds the raw/ folders.")
     if len(hits) > 1:
         print("several", name, "found, using", hits[0])
     return hits[0]
@@ -277,12 +307,42 @@ python -c "import vllm; print('vllm', vllm.__version__)"
         code(f"""
 # Link the uploaded training data into the layout the loaders read (outside /kaggle/working,
 # so it is not copied into the notebook's output); copy a previous run's file to resume.
-import shutil
+import os, shutil
 from pathlib import Path
 
+import zipfile
+
+ROOTS = [Path("/kaggle/input")]
+
+def _walk(root):
+    for d, _, files in os.walk(root, followlinks=True):
+        if "__MACOSX" in d:
+            continue
+        for f in files:
+            yield Path(d) / f
+
+# Kaggle normally unpacks an uploaded zip, but a zip inside the upload stays packed: unpack it.
+for z in [p for p in _walk("/kaggle/input") if p.suffix == ".zip"]:
+    dest = Path("/tmp/citeproof/unzipped") / z.stem
+    if not dest.exists():
+        print("unpacking", z)
+        zipfile.ZipFile(z).extractall(dest)
+    ROOTS.append(dest)
+
+def _show_inputs():
+    print("Files under /kaggle/input (first 60):")
+    for i, p in enumerate(_walk("/kaggle/input")):
+        if i == 60:
+            print("  ...")
+            break
+        print("  ", p)
+
 def find(name, required=True):
-    hits = sorted(p for p in Path("/kaggle/input").rglob(name) if "__MACOSX" not in p.parts)
-    assert hits or not required, f"{{name}} not found under /kaggle/input: add your dataset"
+    hits = sorted(p for r in ROOTS for p in _walk(r) if p.name == name)
+    if not hits and required:
+        _show_inputs()
+    assert hits or not required, (f"{{name}} not found under /kaggle/input. Check the Input "
+                                  "panel lists your dataset (Add Input > Your Datasets).")
     return hits[0] if hits else None
 
 raw = Path("/tmp/citeproof/raw")

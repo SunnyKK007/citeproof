@@ -17,3 +17,9 @@ bench/results/*-rankings.json
 
 # data lake built by `citeproof-pipeline run` (regenerable)
 data/lake/
+
+# synthetic training data from the teacher model (regenerable; derived from licensed datasets)
+data/synthetic/
+
+# Raw chatbot answers and the annotator key (publish only per docs/benchmark-protocol.md)
+bench/results/chatbots/

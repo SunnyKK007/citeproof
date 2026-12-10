@@ -197,29 +197,48 @@ def full_text_sentences(ft: fulltext.FullText) -> tuple[list[str], list[str]]:
 
 async def _review(claim: str, evidence: list[str]) -> dict[str, Any]:
     """Ask the guardrailed LLM judge for a second opinion. Never raises."""
+    from datetime import UTC, datetime
+
     import httpx
 
+    from . import tracing
     from .claims.judge import Config, JudgeError, judge
 
     try:
         cfg = Config.from_env()
     except JudgeError:
         return {"status": "not_configured"}
+    started = datetime.now(UTC)
+    tokens = (0, 0)
     try:
         async with httpx.AsyncClient(timeout=120) as client:
             j = await judge(client, cfg, claim, evidence)
+        tokens = (j.prompt_tokens, j.completion_tokens)
+        out: dict[str, Any] = {
+            "status": "ok",
+            "label": j.label,
+            "trusted": j.trusted,
+            "problems": j.problems,
+            "evidence": j.evidence,
+            "quotes": j.quotes,
+            "reason": j.reason,
+            "model": j.model,
+        }
     except JudgeError as e:
-        return {"status": "error", "kind": e.kind, "error": str(e)}
-    return {
-        "status": "ok",
-        "label": j.label,
-        "trusted": j.trusted,
-        "problems": j.problems,
-        "evidence": j.evidence,
-        "quotes": j.quotes,
-        "reason": j.reason,
-        "model": j.model,
-    }
+        out = {"status": "error", "kind": e.kind, "error": str(e)}
+    if tracing.enabled():
+        events = tracing.judge_events(
+            model=cfg.model,
+            started=started,
+            ended=datetime.now(UTC),
+            result=out,
+            prompt_tokens=tokens[0],
+            completion_tokens=tokens[1],
+            claim=claim,
+            evidence=evidence,
+        )
+        await tracing.send(events)
+    return out
 
 
 async def _resolve_pmid(

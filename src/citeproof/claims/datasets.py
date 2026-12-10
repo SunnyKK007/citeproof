@@ -19,7 +19,8 @@ RETRIEVAL picks the strategy that fills the evidence (CITEPROOF_RETRIEVAL or tra
 fusion; 64.9% gold hit@8 on CI test, see bench/results/claims-retrieval.md). A verifier must
 be evaluated and served with the strategy it was trained on.
 
-HealthVer (Sarrouti et al., Findings of EMNLP 2021; used for evaluation only): Supports ->
+HealthVer (Sarrouti et al., Findings of EMNLP 2021; evaluation, and training only with
+train.py --healthver, which uses the train split alone): Supports ->
 SUPPORTS, Refutes -> MISREPRESENTS, Neutral -> UNRELATED. HealthVer's Neutral means the
 on-topic passage neither supports nor refutes the claim, which is close to, but not the same
 as, a citation to an irrelevant paper.
@@ -198,7 +199,7 @@ def citation_integrity(split: str, train: bool | None = None) -> list[Example]:
 
 
 def healthver(split: str) -> list[Example]:
-    """HealthVer claims against their evidence passage (evaluation only, never trained on)."""
+    """HealthVer claims against their evidence passage (train only with train.py --healthver)."""
     import csv
 
     mapping = {"supports": "SUPPORTS", "refutes": "MISREPRESENTS", "neutral": "UNRELATED"}

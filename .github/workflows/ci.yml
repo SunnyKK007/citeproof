@@ -28,7 +28,7 @@ jobs:
     # Real-API checks run nightly so pull requests never depend on upstream uptime.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,6 +36,11 @@ jobs:
           python-version: "3.11"
       - run: pip install -e ".[dev]"
       - run: pytest -q -m live -o addopts=""
+        env:
+          NCBI_API_KEY: ${{ secrets.NCBI_API_KEY }}
+          CITEPROOF_MAILTO: ${{ secrets.CITEPROOF_MAILTO }}
+      - name: G1 drift check against the live APIs (5-point band)
+        run: python -m citeproof.bench.replay live | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           NCBI_API_KEY: ${{ secrets.NCBI_API_KEY }}
           CITEPROOF_MAILTO: ${{ secrets.CITEPROOF_MAILTO }}

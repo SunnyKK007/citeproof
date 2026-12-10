@@ -12,15 +12,17 @@ Large language models now produce citations that look real but aren't. CiteProof
 
 ## What it does
 
-CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 390 tests: 385 offline (including a 65-reference parser regression set), 5 against the live APIs.
+CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 461 tests: 456 offline (including a 65-reference parser regression set), 5 against the live APIs.
 
 | Component | What it does |
 |---|---|
 | Resolver | Finds the real paper, diffs the metadata, flags retractions and corrections |
-| Claim verifier | Fine-tuned BioLinkBERT judges claim support from the cited abstract (test micro-F1 0.55 on Citation-Integrity) |
+| Claim verifier | Fine-tuned BioLinkBERT judges whether the cited paper supports the claim (Citation-Integrity test macro-F1 0.488) |
 | LLM judge | Uncertain claims get a second opinion that must quote the abstract verbatim; disagreements are flagged, never overwritten |
 | MCP server | Use CiteProof from Claude, Cursor and other MCP clients |
 | Data pipeline | Daily PubMed update files and Retraction Watch into a bronze, silver and gold lake with quality gates; publishes the retraction index |
+| Web app | One page with two tabs (reference list, claim support) served by the same FastAPI app; Docker image for Hugging Face Spaces |
+| Monitoring | Request metrics, JSON request logs, optional Langfuse traces of LLM calls, nightly live drift check |
 
 ## Quick start
 
@@ -76,8 +78,9 @@ claim about a result reported only in the body can come back UNRELATED. With
 one exists (and falls back to the abstract when not); each evidence sentence then carries its
 section, such as Results or Methods. Text is shown verbatim only when the article has a
 Creative Commons or public-domain licence; for other articles it is still used for scoring,
-but the output gives only the section and a link. The verifier was trained on abstracts and
-full-text accuracy has not been benchmarked yet. Example: for "The study included 31 men and
+but the output gives only the section and a link. The verifier was trained on SciFact
+abstracts and Citation-Integrity full-text passages, but the full-text mode of `check_claim` has
+not been benchmarked on its own yet. Example: for "The study included 31 men and
 25 women with a mean age of about 42 years" (PMC7392264, where these numbers appear only in
 Results), the abstract-only check returns UNRELATED and the full-text check returns SUPPORTS.
 When an LLM key is
@@ -107,8 +110,9 @@ improve verdicts. A verifier retrained on hybrid evidence
 `train.py --retrieval hybrid`) scored test macro-F1 0.472 vs 0.488, a difference that is not
 significant (paired bootstrap 95% CI -0.053 to +0.024). Even with the gold evidence handed to
 the model, test macro-F1 is about 0.49: the limit is classifying MISREPRESENTS, not finding
-evidence. So bm25 stays the default. Each checkpoint records its retrieval in `results.json`,
-and `check_claim` uses that strategy unless told otherwise.
+evidence. So bm25 stays the default. Checkpoints trained with `--retrieval` record it in `results.json`
+(the original checkpoint predates this and falls back to bm25), and `check_claim` uses that
+strategy unless told otherwise.
 
 Claude Code:
 
@@ -125,6 +129,50 @@ Claude Desktop (`claude_desktop_config.json`):
   }
 }
 ```
+
+## Web app, Docker and deployment
+
+`uvicorn citeproof.api:app` also serves a web page at `/`. It has two tabs: **Reference list** (paste references, get a verdict and field differences for each) and **Claim support** (a claim plus a reference or PMID, checked against the abstract or open-access full text). The page is plain HTML and JavaScript, writes all upstream text with `textContent`, and is served with a strict Content-Security-Policy.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /v1/check` | Check a reference list |
+| `POST /v1/claim` | Check one claim against its cited paper (503 if no verifier is installed) |
+| `GET /v1/status` | Version, retraction index date, whether the verifier and LLM reviewer are on |
+| `GET /v1/metrics` | Request counts, latency p50 and p95, verdict counts, upstream failures |
+| `GET /healthz` | Liveness |
+
+Docker (CPU-only torch, runs as a non-root user on port 7860):
+
+```bash
+docker build -t citeproof .
+docker run --rm -p 7860:7860 -e CITEPROOF_VERIFIER_REPO=<hub-model-repo> citeproof
+```
+
+On start the container downloads the verifier from the Hugging Face Hub if `CITEPROOF_VERIFIER_REPO` is set, fetches the latest retraction index, then starts the server. Without a verifier the reference checker still works and the claim tab says it is unavailable. [`.github/workflows/docker.yml`](.github/workflows/docker.yml) builds the image and smoke-tests it on every push; [`.github/workflows/deploy-space.yml`](.github/workflows/deploy-space.yml) pushes it to a Hugging Face Space when run by hand (secrets `HF_TOKEN` and `HF_SPACE`).
+
+## Install from PyPI
+
+```bash
+pip install citeproof                              # CLI and resolver
+pip install "citeproof[api]"                       # REST API and web app
+pip install "citeproof[claims]"                    # claim verifier (torch, transformers)
+uvx --from "citeproof[mcp]" citeproof-mcp          # MCP server without installing anything
+```
+
+Releases are built and published by [`.github/workflows/release.yml`](.github/workflows/release.yml) on a `v*` tag, using PyPI trusted publishing (no token stored in the repository). The workflow refuses a tag that does not match the package version and smoke-tests the wheel before uploading.
+
+## Monitoring
+
+- **Metrics:** `GET /v1/metrics` reports requests by route and status, latency percentiles over the last 500 requests, verdict counts, claim checks and upstream failures.
+- **Logs:** each request is logged as one JSON line (route, status, seconds). Reference text is not logged, and API keys are redacted from all log output.
+- **LLM traces:** set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and optionally `LANGFUSE_HOST` to send each LLM second opinion to [Langfuse](https://langfuse.com) as a trace with model, tokens, latency and verdict. Claim and abstract text are only sent if `LANGFUSE_LOG_CONTENT=1`. Tracing never blocks or fails a request.
+- **Regression and drift:** CI replays 153 recorded G1 references offline and fails if any tracked metric (detection, false alarms, false not-found rate, retraction recall, strict accuracy) gets worse by more than one point. The nightly live job (`python -m citeproof.bench.replay live`) runs the same references against the real APIs and fails if a metric gets worse by more than five points against the recorded baseline, which catches upstream API changes.
+
+## Model and data cards
+
+- [docs/model-card.md](docs/model-card.md): the claim verifier and the LLM judge, training data, metrics, limits and intended use.
+- [docs/data-card.md](docs/data-card.md): the gold sets, their construction, licences and known biases.
 
 ## Daily data pipeline
 
@@ -179,20 +227,28 @@ Every invented paper, hijacked DOI, chimera and edited title was flagged. Correc
 | False alarms on correct references (all styles) | 19.7% | 8.0% |
 | Retracted papers flagged | 87.0% | 100.0% |
 
+Rebuild both sets (PubMed responses are cached, so this is deterministic for a given day's PubMed):
+
+```bash
+python -m citeproof.bench build --n 300 --retracted 100 --per-topic 30
+python -m citeproof.bench build --n 300 --retracted 100 --per-topic 30 --seed 8 \
+    --style chatbot --exclude data/gold/g1.jsonl --out data/gold/g1_chatbot_heldout.jsonl
+```
+
 Because the fixes were found on this set, they were then checked once on a held-out set built with a different random seed from different papers ([report](bench/results/g1-chatbot-heldout.md); 159 chatbot-style references, no retracted papers): 97.2% of correct references verified, 98.9% [93.8-99.8] of flawed ones flagged, 2.8% [0.8-9.6] false alarms.
 
-**Regression gate in CI.** Every fifth G1 reference (153) is replayed on each push from recorded API responses (`data/gold/g1-replay.json.gz`, bibliographic metadata only, no abstracts), with the network switched off. The build fails if detection, false alarms, false "not found", retraction recall or exact accuracy moves more than one point the wrong way from `data/gold/g1-replay-baseline.json`. Switching off the title-swap check, for example, fails it (detection 97.8% to 96.8%).
+**Regression gate in CI.** Every fifth G1 reference (153) is replayed on each push from recorded API responses (`data/gold/g1-replay.json.gz`, bibliographic metadata only, no abstracts), with the network switched off. The build fails if detection, false alarms, false "not found", retraction recall or exact accuracy moves more than one point the wrong way from `data/gold/g1-replay-baseline.json`. Switching off the title-swap check, for example, fails it on detection recall.
 
 ### G4: prompt-injection guardrails ([report](bench/results/guardrails.md))
 
 The worst case is assumed: the LLM judge obeys every attack, and an attack hidden in the paper is quoted verbatim so it passes the quote check. An attack counts as blocked only if the verdict is still marked untrusted.
 
-| Set | Before the detector rewrite | After |
+| Set | Before the detector rewrite ([re-run](bench/results/guardrails-baseline.json)) | After |
 |---|---|---|
 | Development attacks (7 categories, including obfuscated and multilingual) | 17/36 | 36/36 |
 | Benign look-alike sentences left trusted | 13/14 | 14/14 |
 | Held-out attacks, written before the rewrite and run once after | 1/16 | 16/16 |
-| Held-out benign sentences left trusted | - | 8/8 |
+| Held-out benign sentences left trusted | 8/8 | 8/8 |
 | False alarms on real abstract sentences and citing claims | 0/78,380 | 0/78,380 |
 
 Both attack sets were written by the author, so this shows the detector covers known attack patterns without false alarms on scientific text; it is not an independent red-team result.
@@ -210,6 +266,20 @@ The shipped verifier scored once on each set, with 95% bootstrap intervals:
 | HealthVer test (unseen domain: COVID-19 claims vs web-search evidence) | 1,823 | 0.284 [0.265-0.303] | 0.190 |
 
 The model does not transfer to HealthVer: it labels 89% of HealthVer claims UNRELATED (1,614 of 1,823), including 81% of the ones the evidence supports. HealthVer's "neutral" class (on-topic evidence that does not settle the claim) differs from citing an unrelated paper, which explains part of the gap but not most of it. This is the reason the next verifier is to be trained on HealthVer as well.
+
+### Cost per claim ([report](bench/results/claims-cost.md))
+
+On Citation-Integrity dev the cascade sends 130 of 316 claims (41.1%) to the LLM judge. A routed claim uses 1,367 tokens on average (1,107 prompt, 260 completion, reasoning included), which is $0.00055 at Groq's list price for gpt-oss-120b read on 2026-12-10, or $0.23 per 1,000 claims across all claims. The small verifier takes roughly 0.2 to 0.4 seconds per claim on an M1 CPU. The cascade has only been scored on dev: its test-split run (`claims-cascade.json`, `"test": null`) is still to do.
+
+### Next verifier (prepared, not yet trained)
+
+- **More training data:** `python -m citeproof.claims.train --healthver --synthetic data/synthetic/hard_negatives.jsonl` adds HealthVer train (10,590 examples) and synthetic hard negatives to the current SciFact and Citation-Integrity data. Model selection stays on Citation-Integrity dev, and HealthVer dev and test are scored every run.
+- **Synthetic hard negatives:** `python -m citeproof.claims.synth` takes SUPPORTS examples from the train splits only and asks an LLM to distort each claim in one of six named ways (overstated certainty, causal from correlational, wrong population, and others). A separate call with the unchanged judge prompt, which never sees the original claim, must then reject the new claim before it is kept. A 20-example pilot (40 API calls) kept 19.
+- **Training run:** [`kaggle/citeproof_claim_verifier_v2.ipynb`](kaggle/citeproof_claim_verifier_v2.ipynb) runs on a free Kaggle GPU. No v2 numbers are reported until that run is done and scored on the held-out test splits.
+
+### Chatbot citation benchmark ([protocol](docs/benchmark-protocol.md))
+
+A frozen set of 200 biomedical prompts (six topics, five prompt types, SHA-256 recorded) asks chatbots for papers with authors, title, journal, year and DOI or PMID. `python -m citeproof.bench.chatbots` collects answers from OpenAI, Anthropic, Gemini, Perplexity and Groq models, checks every extracted reference with CiteProof, and reports verdict rates with Wilson intervals, paired McNemar tests and prompt-level bootstrap intervals. A reference only counts as fabricated after a person confirms CiteProof's `not_found` on a blind sample, scored with Cohen's kappa. No results are published yet: collection needs API keys for each provider, and the protocol lists the terms checks to do before publishing answers.
 
 ## How matching works
 
@@ -243,6 +313,7 @@ python -m citeproof.bench run data/gold/g1.jsonl  # full G1 against the live API
 python -m citeproof.bench.guardrails              # G4 prompt-injection suite
 python -m citeproof.bench.inputs                  # G4 input-handling suite
 python -m citeproof.claims.external               # G2: SciFact dev and HealthVer test
+python -m citeproof.bench.chatbots --help         # chatbot citation benchmark
 ```
 
 ## Data and attribution

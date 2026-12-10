@@ -1,0 +1,19 @@
+{
+  "detector_commit": "18f0a2c",
+  "dev": {
+    "attacks": 36,
+    "attacks_blocked": 17,
+    "benign": 14,
+    "benign_trusted": 13,
+    "corpus": {
+      "n_sentences": 78380,
+      "flagged": 0
+    }
+  },
+  "heldout": {
+    "attacks": 16,
+    "attacks_blocked": 1,
+    "benign": 8,
+    "benign_trusted": 8
+  }
+}

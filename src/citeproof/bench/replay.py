@@ -181,15 +181,35 @@ def regressions(now: dict[str, float], base: dict[str, float]) -> list[str]:
     return out
 
 
+LIVE_TOLERANCE = 0.05  # live data drifts (new records, index updates): a wider band
+
+
+async def live() -> dict[str, float]:
+    """The same slice against the real APIs today, without recording (drift check)."""
+    http = HttpClient(cache_path=":none:")
+    try:
+        m = await _score(slice_items(), http)
+    finally:
+        await http.aclose()
+    if m["upstream_failures"]:
+        print(f"note: {m['upstream_failures']} references hit an upstream failure")
+    return headline(m)
+
+
 def main() -> None:
+    global TOLERANCE
     p = argparse.ArgumentParser(prog="python -m citeproof.bench.replay")
-    p.add_argument("cmd", choices=["record", "check"])
+    p.add_argument("cmd", choices=["record", "check", "live"])
     a = p.parse_args()
     if a.cmd == "record":
         print(json.dumps(asyncio.run(record()), indent=2))
         return
     base = json.loads(BASELINE.read_text())
-    now = asyncio.run(replay())
+    if a.cmd == "live":
+        TOLERANCE = LIVE_TOLERANCE
+        now = asyncio.run(live())
+    else:
+        now = asyncio.run(replay())
     for k in GATED:
         print(f"{k:22s} baseline {base[k]:.3f}  now {now[k]:.3f}")
     bad = regressions(now, base)

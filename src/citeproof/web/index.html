@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CiteProof: check biomedical citations</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>CiteProof</h1>
+    <p class="lede">Check biomedical references against PubMed, Crossref and Europe PMC: does the paper exist, are the details right, has it been retracted, and does it support the sentence that cites it.</p>
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tab-refs" aria-selected="true" aria-controls="panel-refs">Reference list</button>
+      <button role="tab" id="tab-claim" aria-selected="false" aria-controls="panel-claim">Claim support</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="panel-refs" role="tabpanel" aria-labelledby="tab-refs">
+    <form id="refs-form">
+      <label for="refs-text">Paste a reference list (up to 100 references, any common style, including chat-assistant output)</label>
+      <textarea id="refs-text" rows="10" spellcheck="false" placeholder="1. Knowler WC, Barrett-Connor E, Fowler SE, et al. Reduction in the incidence of type 2 diabetes with lifestyle intervention or metformin. N Engl J Med. 2002;346(6):393-403."></textarea>
+      <div class="row">
+        <button type="submit" class="primary" id="refs-go">Check references</button>
+        <button type="button" id="refs-example">Load an example</button>
+        <span class="status" id="refs-status" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+    <div id="refs-summary" class="summary" hidden></div>
+    <div id="refs-out"></div>
+  </section>
+
+  <section id="panel-claim" role="tabpanel" aria-labelledby="tab-claim" hidden>
+    <form id="claim-form">
+      <label for="claim-text">Citing sentence</label>
+      <textarea id="claim-text" rows="3" placeholder="Metformin reduced the incidence of type 2 diabetes by 31% compared with placebo."></textarea>
+      <div class="grid2">
+        <div>
+          <label for="claim-ref">Cited paper: PMID or full reference</label>
+          <input id="claim-ref" type="text" placeholder="11832527">
+        </div>
+        <div>
+          <label for="claim-source">Read</label>
+          <select id="claim-source">
+            <option value="abstract">Abstract</option>
+            <option value="full_text">Open-access full text when available</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <button type="submit" class="primary" id="claim-go">Check claim</button>
+        <span class="status" id="claim-status" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+    <div id="claim-out"></div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p id="service-status">Checking service status...</p>
+  <p>Results are evidence for a human reviewer, not a final judgement. Metadata from NLM PubMed, Crossref and Europe PMC; retraction data from the Retraction Watch database via Crossref. <a href="https://github.com/SunnyKK007/citeproof">Source and evaluation</a>.</p>
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

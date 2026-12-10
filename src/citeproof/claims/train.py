@@ -8,6 +8,14 @@ never on a laptop: training needs several GB of memory and hours of CPU.
 Train: SciFact train + Citation-Integrity train. Model selection and temperature scaling:
 Citation-Integrity dev. Reported, never used for selection: SciFact dev and the
 Citation-Integrity test split (the published best is 0.59 micro-F1, Sarol et al. 2024).
+
+Optional extra training data (off by default, so the default run is unchanged):
+    --healthver             add HealthVer train (also turns on HealthVer evaluation)
+    --synthetic PATH        add the kept items of a synth.py JSONL (MISREPRESENTS hard
+                            negatives built from training examples only)
+    --eval-healthver        report HealthVer dev (every epoch) and test (final) without
+                            training on HealthVer
+HealthVer dev/test are reported only: model selection stays on Citation-Integrity dev.
 """
 
 from __future__ import annotations
@@ -84,10 +92,68 @@ def run_logits(model: Any, tok: Any, exs: list[datasets.Example], dev: Any, bs: 
     return torch.cat(out)
 
 
-def main() -> None:
-    import torch
-    from transformers import AutoModelForSequenceClassification, get_linear_schedule_with_warmup
+def load_synthetic(path: str | Path) -> list[datasets.Example]:
+    """Kept hard negatives from a synth.py JSONL (newest row per id wins).
 
+    Refuses items whose source is not a training example, so dev/test text can never leak
+    into training through a synthetic file.
+    """
+    latest: dict[str, dict[str, Any]] = {}
+    for n, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            r = json.loads(line)
+        except ValueError:
+            print(f"synthetic: skipping unreadable line {n}", flush=True)
+            continue
+        latest[r["id"]] = r
+    out = []
+    for r in latest.values():
+        if r.get("status") != "kept":
+            continue
+        if r.get("label") != "MISREPRESENTS":
+            raise ValueError(f"synthetic item {r['id']} has label {r.get('label')!r}")
+        if not str(r.get("source_id", "")).startswith(("sf-train-", "ci-train-", "hv-train-")):
+            raise ValueError(f"synthetic item {r['id']} is not built from a training example")
+        if not r.get("claim") or not r.get("evidence"):
+            raise ValueError(f"synthetic item {r['id']} has no claim or evidence")
+        out.append(
+            datasets.Example(r["id"], r["claim"], list(r["evidence"]), "MISREPRESENTS", "synthetic")
+        )
+    return sorted(out, key=lambda e: e.id)
+
+
+def training_data(a: argparse.Namespace) -> list[datasets.Example]:
+    """Training examples for the chosen flags (defaults: SciFact train + Citation-Integrity
+    train, exactly as before), in a fixed order; the caller shuffles."""
+    train = datasets.scifact("train") + datasets.citation_integrity("train")
+    if a.healthver:
+        train += datasets.healthver("train")
+    if a.synthetic:
+        train += load_synthetic(a.synthetic)
+    return train
+
+
+def report_splits(a: argparse.Namespace) -> dict[str, Any]:
+    """Split name -> loader for the final report (never used for selection)."""
+    out: dict[str, Any] = {
+        "scifact_dev": lambda: datasets.scifact("dev"),
+        "citint_test": lambda: datasets.citation_integrity("test"),
+        "citint_dev_oracle": lambda: datasets.citation_integrity("dev", train=True),
+        "citint_test_oracle": lambda: datasets.citation_integrity("test", train=True),
+    }
+    if healthver_eval(a):
+        out["healthver_dev"] = lambda: datasets.healthver("dev")
+        out["healthver_test"] = lambda: datasets.healthver("test")
+    return out
+
+
+def healthver_eval(a: argparse.Namespace) -> bool:
+    return bool(a.healthver or a.eval_healthver)
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="models/claim-verifier")
     ap.add_argument("--epochs", type=int, default=3)
@@ -102,27 +168,49 @@ def main() -> None:
         default=datasets.RETRIEVAL,
         help="strategy that fills the evidence in training and evaluation",
     )
-    a = ap.parse_args()
+    ap.add_argument(
+        "--healthver",
+        action="store_true",
+        help="add HealthVer train to the training data (implies --eval-healthver)",
+    )
+    ap.add_argument(
+        "--synthetic",
+        default="",
+        metavar="JSONL",
+        help="add the kept hard negatives from a synth.py file to the training data",
+    )
+    ap.add_argument(
+        "--eval-healthver",
+        action="store_true",
+        help="report HealthVer dev (each epoch) and test (final); never used for selection",
+    )
+    return ap.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    import torch
+    from transformers import AutoModelForSequenceClassification, get_linear_schedule_with_warmup
+
+    a = parse_args(argv)
     datasets.RETRIEVAL = a.retrieval
     print(f"evidence retrieval: {a.retrieval}", flush=True)
 
     random.seed(a.seed)
     torch.manual_seed(a.seed)
     dev = device()
-    train = datasets.scifact("train") + datasets.citation_integrity("train")
+    train = training_data(a)
     random.shuffle(train)
     if a.limit:
         train = train[: a.limit]
+    sources = {s: sum(e.source == s for e in train) for s in sorted({e.source for e in train})}
+    print(f"training examples by source: {sources}", flush=True)
     sel = datasets.citation_integrity("dev")
     # headline numbers: citint_test and scifact_dev. citint_dev also picked the epoch and the
     # temperature, so it is optimistic. *_oracle splits inject the gold sentences into the
     # evidence: the gap to the plain split is the cost of retrieval misses.
-    reports = {
-        "scifact_dev": datasets.scifact("dev"),
-        "citint_test": datasets.citation_integrity("test"),
-        "citint_dev_oracle": datasets.citation_integrity("dev", train=True),
-        "citint_test_oracle": datasets.citation_integrity("test", train=True),
-    }
+    reports = {name: load() for name, load in report_splits(a).items()}
+    # HealthVer dev is scored every epoch for the record; it never picks the epoch
+    hv_dev = reports.get("healthver_dev")
     lab = {name: i for i, name in enumerate(LABELS)}
 
     tok, model = load_base(num_labels=len(LABELS), id2label=dict(enumerate(LABELS)), label2id=lab)
@@ -170,15 +258,19 @@ def main() -> None:
                 )
         logits = run_logits(model, tok, sel, dev)
         m = macro_f1([lab[e.label] for e in sel], logits.argmax(-1).tolist())
-        history.append(
-            {
-                "epoch": epoch,
-                "citint_dev_macro_f1": m["macro_f1"],
-                "seconds": round(time.time() - t0),
-            }
-        )
+        entry: dict[str, Any] = {"epoch": epoch, "citint_dev_macro_f1": m["macro_f1"]}
+        if hv_dev:
+            hv = run_logits(model, tok, hv_dev, dev).argmax(-1).tolist()
+            entry["healthver_dev_macro_f1"] = macro_f1([lab[e.label] for e in hv_dev], hv)[
+                "macro_f1"
+            ]
+        entry["seconds"] = round(time.time() - t0)
+        history.append(entry)
         (out / "history.json").write_text(json.dumps(history, indent=2))
         print(f"epoch {epoch} citint dev macro-F1 {m['macro_f1']:.3f}", flush=True)
+        if hv_dev:
+            hv_f1 = entry["healthver_dev_macro_f1"]
+            print(f"epoch {epoch} healthver dev macro-F1 {hv_f1:.3f} (not used)", flush=True)
         if m["macro_f1"] > best:
             best = m["macro_f1"]
             model.save_pretrained(out)
@@ -205,6 +297,10 @@ def main() -> None:
         "batch": a.batch * a.accum,
         "selection_split": "citint_dev",
     }
+    if a.healthver or a.synthetic or a.eval_healthver:  # default results.json keys unchanged
+        results["train_sources"] = sources
+        results["healthver_train"] = a.healthver
+        results["synthetic"] = a.synthetic or None
     for name, exs in {"citint_dev": sel, **reports}.items():
         try:
             lg = run_logits(model, tok, exs, dev)

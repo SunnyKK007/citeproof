@@ -3,15 +3,21 @@ trains exactly the code in this repository.
 
     python kaggle/build_notebook.py                     # BM25 evidence (the first model)
     python kaggle/build_notebook.py --retrieval hybrid  # hybrid evidence, separate notebook
+    python kaggle/build_notebook.py --v2                # v2: + HealthVer + synthetic negatives
+
+--v2 writes only kaggle/citeproof_claim_verifier_v2.ipynb and leaves the other notebooks alone.
 """
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--retrieval", choices=["bm25", "hybrid"], default="bm25")
-RETRIEVAL = ap.parse_args().retrieval
+ap.add_argument("--v2", action="store_true", help="emit only the v2 notebook")
+ARGS = ap.parse_args()
+RETRIEVAL = ARGS.retrieval
 HYBRID = RETRIEVAL == "hybrid"
 NAME = "claim-verifier-hybrid" if HYBRID else "claim-verifier"
 
@@ -34,6 +40,189 @@ def code(text: str) -> dict:
         "outputs": [],
         "source": text.strip().splitlines(True),
     }
+
+
+def build_v2() -> Path:
+    """v2 notebook: SciFact + HealthVer + Citation-Integrity train + synthetic hard negatives,
+    data supplied as a (private) Kaggle dataset; selection still on Citation-Integrity dev."""
+    name = "claim-verifier-v2" + ("-hybrid" if HYBRID else "")
+    files = ["__init__.py", "bm25.py", "datasets.py", "model.py", "train.py"]
+    if HYBRID:
+        files.append("retrieve.py")
+    env = (
+        "cd /kaggle/working\n"
+        "export PYTHONPATH=/kaggle/working/src CITEPROOF_DATA=/kaggle/working/data/raw\n"
+        "export TOKENIZERS_PARALLELISM=false HF_HUB_DISABLE_TELEMETRY=1\n"
+    )
+    cells = [
+        md(f"""
+# CiteProof: train the claim-support verifier, v2
+
+Fine-tunes BioLinkBERT-base to decide whether a cited paper **supports**, **misrepresents**
+or is **unrelated** to a claim. v2 trains on SciFact train + **HealthVer train** +
+Citation-Integrity train + **synthetic hard negatives** (claims rewritten by
+openai/gpt-oss-120b with one named distortion, kept only when an independent second call
+did not judge them supported; built from training examples only, by
+`python -m citeproof.claims.synth`). Model selection and temperature scaling stay on
+Citation-Integrity dev. Reported, never used for selection: SciFact dev, Citation-Integrity
+test, HealthVer dev (every epoch) and HealthVer test. Evidence retrieval: {RETRIEVAL}.
+
+**Before running:**
+1. Make a **private** Kaggle dataset (SciFact is CC BY-NC 2.0 and is not ours to republish)
+   from your local `citeproof/data` folder with this layout (zip upload is fine):
+   - `raw/scifact/data/` (`corpus.jsonl`, `claims_train.jsonl`, `claims_dev.jsonl`)
+   - `raw/citint/Citation-Integrity-main/Data/multivers-format/` (`corpus.jsonl`,
+     `claims-train.jsonl`, `claims-dev.jsonl`, `claims-test.jsonl`)
+   - `raw/healthver/` (`healthver_train.csv`, `healthver_dev.csv`, `healthver_test.csv`)
+   - `synthetic/hard_negatives.jsonl`
+2. **Add Input** > your dataset. The next cells find the files wherever Kaggle mounts them.
+3. Settings, Accelerator: **GPU T4 x2**; Internet: **On** (to download BioLinkBERT).
+4. **Save Version > Save & Run All (Commit)**. The training set is several times larger
+   than v1's, so expect a correspondingly longer run. Download `{name}.zip` from the
+   saved version's **Output** tab.
+
+Data licences: SciFact CC BY-NC 2.0, Citation-Integrity MIT, HealthVer CC BY 4.0.
+BioLinkBERT: Apache-2.0.
+"""),
+        code("""
+!nvidia-smi --query-gpu=name,memory.total --format=csv
+import torch, transformers
+print("torch", torch.__version__, "| transformers", transformers.__version__)
+assert torch.cuda.is_available(), "Turn on a GPU: Settings > Accelerator > GPU T4 x2"
+cap = torch.cuda.get_device_capability()
+assert cap[0] >= 7, f"GPU compute capability {cap} unsupported; choose GPU T4 x2, not P100"
+"""),
+        code("""
+# Find the uploaded files under /kaggle/input and link them into the layout the loaders read.
+import json, os
+from pathlib import Path
+
+def find(name):
+    hits = sorted(p for p in Path("/kaggle/input").rglob(name) if "__MACOSX" not in p.parts)
+    assert hits, f"{name} not found under /kaggle/input: add your data dataset as an input"
+    if len(hits) > 1:
+        print("several", name, "found, using", hits[0])
+    return hits[0]
+
+raw = Path("/kaggle/working/data/raw")
+links = {
+    raw / "scifact" / "data": find("claims_train.jsonl").parent,
+    raw / "citint" / "Citation-Integrity-main" / "Data" / "multivers-format":
+        find("claims-train.jsonl").parent,
+    raw / "healthver": find("healthver_train.csv").parent,
+    Path("/kaggle/working/data/synthetic/hard_negatives.jsonl"): find("hard_negatives.jsonl"),
+}
+for dst, src in links.items():
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.is_symlink() or dst.exists():
+        dst.unlink()
+    dst.symlink_to(src)
+    print(dst, "->", src)
+need = [raw / "scifact/data/corpus.jsonl", raw / "scifact/data/claims_dev.jsonl",
+        raw / "citint/Citation-Integrity-main/Data/multivers-format/corpus.jsonl",
+        raw / "citint/Citation-Integrity-main/Data/multivers-format/claims-test.jsonl",
+        raw / "healthver/healthver_dev.csv", raw / "healthver/healthver_test.csv"]
+missing = [str(p) for p in need if not p.exists()]
+assert not missing, f"missing files: {missing}"
+rows = {}
+for line in open("/kaggle/working/data/synthetic/hard_negatives.jsonl", encoding="utf-8"):
+    if line.strip():
+        r = json.loads(line)
+        rows[r["id"]] = r
+kept = [r for r in rows.values() if r.get("status") == "kept"]
+print(f"synthetic: {len(rows)} items, {len(kept)} kept")
+assert kept, "the synthetic file has no kept items"
+"""),
+        code("""
+import os
+os.makedirs("/kaggle/working/src/citeproof/claims", exist_ok=True)
+open("/kaggle/working/src/citeproof/__init__.py", "w").close()
+"""),
+    ]
+    for f in files:
+        body = (SRC / f).read_text()
+        cells.append(code(f"%%writefile /kaggle/working/src/citeproof/claims/{f}\n{body}"))
+    cells += [
+        code(
+            "%%bash\n"
+            + env
+            + """python - <<'PY'
+from collections import Counter
+from citeproof.claims import datasets as D
+from citeproof.claims.train import load_synthetic
+jobs = [(D.scifact, ["train", "dev"]), (D.citation_integrity, ["train", "dev", "test"]),
+        (D.healthver, ["train", "dev", "test"])]
+for f, splits in jobs:
+    for s in splits:
+        ex = f(s)
+        print(f.__name__, s, len(ex), dict(Counter(e.label for e in ex)))
+syn = load_synthetic("/kaggle/working/data/synthetic/hard_negatives.jsonl")
+print("synthetic", len(syn), dict(Counter(e.label for e in syn)))
+PY
+"""
+        ),
+        code(
+            "%%bash\n"
+            + env
+            + "export PYTHONWARNINGS=ignore TRANSFORMERS_VERBOSITY=error HF_HUB_VERBOSITY=error\n"
+            + "export CITEPROOF_EMBED_CACHE=2000000\n"
+            + f"python -u -m citeproof.claims.train --out /kaggle/working/{name} --epochs 3 "
+            + f"--retrieval {RETRIEVAL} --healthver "
+            + "--synthetic /kaggle/working/data/synthetic/hard_negatives.jsonl\n"
+        ),
+        code(f"""
+%%bash
+cd /kaggle/working
+cp data/synthetic/hard_negatives.jsonl {name}/synthetic_used.jsonl
+zip -q -r {name}.zip {name}
+ls -lh {name}.zip {name}
+"""),
+        code(f"""
+import json
+with open("/kaggle/working/{name}/results.json") as fh:
+    r = json.load(fh)
+print("retrieval", r.get("retrieval"), "| temperature", r["temperature"],
+      "| train seconds", r["train_seconds"], "| train examples", r["train_examples"])
+print("train sources", r.get("train_sources"))
+print("epochs", r["history"])
+splits = ["citint_test", "healthver_test", "scifact_dev", "healthver_dev", "citint_dev",
+          "citint_test_oracle", "citint_dev_oracle"]
+for split in splits:
+    m = r.get(split, {{"error": "missing"}})
+    if "error" in m:
+        print(split, "ERROR", m["error"])
+        continue
+    print(f"{{split:19s}} n={{m['n']:4d}}  macro-F1 {{m['macro_f1']:.3f}}  "
+          f"micro-F1 {{m['micro_f1']:.3f}}  ECE {{m['ece_before']:.3f}} -> {{m['ece_after']:.3f}}")
+    for lab in ["SUPPORTS", "MISREPRESENTS", "UNRELATED"]:
+        c = m["per_class"][lab]
+        print(f"    {{lab:14s}} P {{c['precision']:.2f}}  R {{c['recall']:.2f}}  F1 {{c['f1-score']:.2f}}")
+"""),
+        md(f"""
+**Done.** Download `{name}.zip` from the Output panel, unzip it into `~/citeproof/models/`
+so the folder is `~/citeproof/models/{name}/`, and keep `results.json` (the numbers to
+compare with v1: Citation-Integrity test macro-F1 0.488, HealthVer test 0.284).
+`synthetic_used.jsonl` records exactly which synthetic items this model saw.
+"""),
+    ]
+    nb = {
+        "cells": cells,
+        "metadata": {
+            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+            "language_info": {"name": "python"},
+        },
+        "nbformat": 4,
+        "nbformat_minor": 5,
+    }
+    suffix = "_hybrid" if HYBRID else ""
+    out = ROOT / "kaggle" / f"citeproof_claim_verifier_v2{suffix}.ipynb"
+    out.write_text(json.dumps(nb, indent=1))
+    return out
+
+
+if ARGS.v2:
+    print("wrote", build_v2())
+    sys.exit(0)
 
 
 HYBRID_NOTE = (

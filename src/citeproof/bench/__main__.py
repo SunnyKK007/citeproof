@@ -19,6 +19,8 @@ def main() -> None:
     b.add_argument("--retracted", type=int, default=80)
     b.add_argument("--seed", type=int, default=7)
     b.add_argument("--per-topic", type=int, default=12, help="PubMed hits sampled per topic")
+    b.add_argument("--style", help="keep only this citation style (e.g. chatbot)")
+    b.add_argument("--exclude", help="drop papers (by PMID) that appear in this gold file")
     r = sub.add_parser("run", help="run CiteProof on a gold set and write a report")
     r.add_argument("gold")
     r.add_argument("--predictions", default="bench/results/g1-predictions.jsonl")
@@ -29,6 +31,11 @@ def main() -> None:
 
     if a.cmd == "build":
         items = asyncio.run(gold.build(a.n, a.retracted, a.seed, a.per_topic))
+        if a.style:
+            items = [it for it in items if it.style == a.style]
+        if a.exclude:
+            seen = {it.pmid for it in gold.load(a.exclude)}
+            items = [it for it in items if it.pmid not in seen]
         gold.save(items, a.out)
         counts: dict[str, int] = {}
         for it in items:

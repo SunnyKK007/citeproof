@@ -1,6 +1,6 @@
 """The claim-support classifier: a biomedical encoder fine-tuned as a cross-encoder.
 
-Needs the optional ML dependencies: pip install "citeproof[ml]".
+Needs the optional ML dependencies: pip install "citeproof[claims]".
 """
 
 from __future__ import annotations

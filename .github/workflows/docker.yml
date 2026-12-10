@@ -1,0 +1,34 @@
+name: docker
+# Build the image and smoke-test the running container (page, health, status, a bad input).
+on:
+  push:
+    branches: [main]
+    paths: ["Dockerfile", "docker/**", "src/**", "pyproject.toml", ".github/workflows/docker.yml"]
+  pull_request:
+    paths: ["Dockerfile", "docker/**", "src/**", "pyproject.toml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t citeproof:ci .
+      - name: Run and smoke-test
+        run: |
+          docker run -d --name cp -p 7860:7860 citeproof:ci
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:7860/healthz && break
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:7860/ | grep -q "CiteProof"
+          curl -sf http://127.0.0.1:7860/v1/status | tee status.json
+          python3 -c "import json; s=json.load(open('status.json')); assert s['claim_verifier'] is False"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H 'content-type: application/json' \
+            -d '{"text":"no references in here at all"}' http://127.0.0.1:7860/v1/check)
+          test "$code" = "422"
+      - name: Container logs
+        if: always()
+        run: docker logs cp || true

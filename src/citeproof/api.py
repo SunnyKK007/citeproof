@@ -8,20 +8,29 @@ flight, and an overall deadline.
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
 import os
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from importlib import resources
+from pathlib import Path
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
 from .http import HttpClient
+from .metrics import METRICS
 from .models import CitationResult
 from .parse import split_references
 from .resolve import check_reference
+
+log = logging.getLogger("citeproof.api")
 
 MAX_REFERENCES = 100
 MAX_BODY_BYTES = 256 * 1024
@@ -36,6 +45,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     http = HttpClient()
     state["http"] = http
     state["slots"] = asyncio.Semaphore(GLOBAL_IN_FLIGHT)
+    try:  # share one client (cache, rate limits) with the claim checker
+        from . import mcp_server
+
+        mcp_server.state["http"] = http
+    except ImportError:
+        pass
     yield
     await http.aclose()
 
@@ -51,18 +66,57 @@ if origins := [o for o in os.getenv("CITEPROOF_CORS_ORIGINS", "").split(",") if 
     )
 
 
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+
 @app.middleware("http")
 async def limit_body(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
+    t0 = time.monotonic()
     length = request.headers.get("content-length")
     if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
-        return JSONResponse({"detail": "Request body too large."}, status_code=413)
-    return await call_next(request)
+        response: Response = JSONResponse({"detail": "Request body too large."}, status_code=413)
+    else:
+        response = await call_next(request)
+    response.headers.update(SECURITY_HEADERS)
+    seconds = time.monotonic() - t0
+    route = request.url.path if request.url.path.startswith("/v1/") else "other"
+    METRICS.request(route, response.status_code, seconds)
+    if route != "other":  # one structured line per API call; no request content is logged
+        log.info(
+            json.dumps(
+                {"route": route, "status": response.status_code, "seconds": round(seconds, 3)}
+            )
+        )
+    return response
 
 
 class CheckRequest(BaseModel):
     text: str = Field(min_length=10, max_length=200_000, description="Pasted reference list")
+
+
+WEB = resources.files("citeproof").joinpath("web")
+_STATIC = {"app.js": "text/javascript", "app.css": "text/css"}
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+async def index() -> HTMLResponse:
+    return HTMLResponse(WEB.joinpath("index.html").read_text())
+
+
+@app.get("/static/{name}", include_in_schema=False)
+async def static(name: str) -> Response:
+    if name not in _STATIC:  # fixed allow-list: no path from the request reaches the disk
+        raise HTTPException(404)
+    return Response(WEB.joinpath(name).read_text(), media_type=_STATIC[name])
 
 
 @app.get("/healthz")
@@ -87,6 +141,82 @@ async def check(req: CheckRequest) -> list[CitationResult]:
 
     try:
         async with asyncio.timeout(REQUEST_DEADLINE):
-            return list(await asyncio.gather(*(one(r) for r in refs)))
+            results = list(await asyncio.gather(*(one(r) for r in refs)))
     except TimeoutError:
         raise HTTPException(504, "Checking took too long; try fewer references.") from None
+    METRICS.references(results)
+    return results
+
+
+class ClaimRequest(BaseModel):
+    claim: str = Field(min_length=3, max_length=2_000)
+    pmid: str | None = Field(default=None, max_length=20)
+    reference: str | None = Field(default=None, max_length=2_000)
+    abstract: str | None = Field(default=None, max_length=20_000)
+    source: Literal["abstract", "full_text"] = "abstract"
+    review: bool = True
+
+
+def _verifier_dir() -> Path | None:
+    try:
+        from .mcp_server import _model_dir
+    except ImportError:  # the mcp extra is not installed
+        return None
+    path = _model_dir()
+    return path if (path / "config.json").exists() else None
+
+
+@app.post("/v1/claim")
+async def claim(req: ClaimRequest) -> dict[str, Any]:
+    """Does the cited paper support the sentence? Same logic as the MCP check_claim tool."""
+    if _verifier_dir() is None:
+        raise HTTPException(503, "The claim verifier is not installed on this server.")
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from .mcp_server import check_claim
+
+    try:
+        async with asyncio.timeout(REQUEST_DEADLINE):
+            out = await check_claim(
+                req.claim, req.reference, req.pmid, req.abstract, req.review, None, req.source
+            )
+    except ToolError as e:
+        raise HTTPException(422, str(e)) from None
+    except TimeoutError:
+        raise HTTPException(504, "Checking took too long.") from None
+    METRICS.claim(out)
+    return out
+
+
+@app.get("/v1/status")
+async def status() -> dict[str, Any]:
+    """What this server can do right now (shown in the web page footer)."""
+    from .claims.judge import Config, JudgeError
+    from .retractions import default_index
+
+    idx = default_index()
+    meta = idx.meta() if idx else None
+    try:
+        Config.from_env()
+        llm = True
+    except JudgeError:
+        llm = False
+    return {
+        "version": __version__,
+        "retraction_index": (
+            {
+                "built_at": meta.get("built_at"),
+                "retraction_watch_snapshot": meta.get("retraction_watch_snapshot"),
+            }
+            if meta
+            else None
+        ),
+        "claim_verifier": _verifier_dir() is not None,
+        "llm_review": llm,
+    }
+
+
+@app.get("/v1/metrics")
+async def metrics() -> dict[str, Any]:
+    """Counters since start: requests, latency, verdicts and upstream failures."""
+    return METRICS.snapshot()

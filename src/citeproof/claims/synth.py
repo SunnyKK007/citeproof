@@ -9,6 +9,8 @@ MISREPRESENTS. Teacher: openai/gpt-oss-120b on Groq by default (judge.Config).
 
     python -m citeproof.claims.synth --limit 20          # pilot: at most 20 source examples
     python -m citeproof.claims.synth --limit 2000        # resumes; already-done items skipped
+    python -m citeproof.claims.synth --provider ollama --concurrency 3 --limit 2000
+                                                         # Ollama Cloud, nemotron-3-ultra
 
 Output (resumable, append-only): data/synthetic/hard_negatives.jsonl. One line per event;
 the newest line per item id wins. Status "rewritten" means the rewrite is cached and only the
@@ -97,11 +99,20 @@ SCHEMA = {
 }
 
 
-def prompt_hash(model: str) -> str:
+def prompt_hash(model: str, variant: str = "") -> str:
     """Identifies everything that shapes an item: rewrite prompt, distortions and the check."""
-    blob = json.dumps(
-        [SYNTH_VERSION, SYSTEM, SCHEMA, DISTORTIONS, model, MAX_TOKENS, J.prompt_hash(model)]
-    )
+    parts: list[Any] = [
+        SYNTH_VERSION,
+        SYSTEM,
+        SCHEMA,
+        DISTORTIONS,
+        model,
+        MAX_TOKENS,
+        J.prompt_hash(model, variant),
+    ]
+    if variant:  # non-default request shape (judge.Config.variant); default hash unchanged
+        parts.append(variant)
+    blob = json.dumps(parts)
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
 
@@ -257,21 +268,9 @@ async def rewrite(
     client: httpx.AsyncClient, cfg: J.Config, src: Source, distortion: str
 ) -> tuple[str, str, dict[str, int], int]:
     """(new claim, change note, usage, HTTP 429 count). Raises JudgeError on failure."""
-    body: dict[str, Any] = {
-        "model": cfg.model,
-        "temperature": 0,
-        "max_completion_tokens": MAX_TOKENS,
-        "messages": [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": user_message(src.claim, src.evidence, distortion)},
-        ],
-        "response_format": {
-            "type": "json_schema",
-            "json_schema": {"name": "hard_negative", "strict": True, "schema": SCHEMA},
-        },
-    }
-    if "gpt-oss" in cfg.model:
-        body["reasoning_effort"] = "low"
+    body = J.chat_body(
+        cfg, SYSTEM, user_message(src.claim, src.evidence, distortion), "hard_negative", SCHEMA
+    )
     headers = {"Authorization": f"Bearer {cfg.api_key}"}
     url = cfg.base_url.rstrip("/") + "/chat/completions"
     last, n429 = "", 0
@@ -286,6 +285,10 @@ async def rewrite(
             n429 += resp.status_code == 429
             last = f"HTTP {resp.status_code}"
             await asyncio.sleep(J._wait(resp, attempt))
+            continue
+        if resp.status_code == 400 and "response_format" in body:
+            body.pop("response_format")  # provider rejects JSON mode: the parser copes
+            last = "HTTP 400 with response_format"
             continue
         if resp.status_code != 200:
             kind = "auth" if resp.status_code in (401, 403) else "http"
@@ -325,9 +328,10 @@ async def generate(
     client: httpx.AsyncClient,
     retry_errors: bool = False,
     log: Callable[[str], None] = print,
+    concurrency: int = 1,
 ) -> dict[str, Any]:
     """Rewrite and check each source; append rows to `out`. Returns run statistics."""
-    phash = prompt_hash(cfg.model)
+    phash = prompt_hash(cfg.model, cfg.variant())
     cache = load_cache(out, phash)
     out.parent.mkdir(parents=True, exist_ok=True)
     stats: dict[str, Any] = {
@@ -356,7 +360,9 @@ async def generate(
             fh.flush()
             cache[row["id"]] = row
 
-        for src in sources:
+        async def one(src: Source) -> None:
+            if stats["stopped"]:
+                return
             dist = distortion_for(seed, src.id)
             iid = item_id(src.id, dist)
             prev = cache.get(iid)
@@ -364,7 +370,7 @@ async def generate(
                 prev["status"] in FINAL or (prev["status"] == "error" and not retry_errors)
             ):
                 stats["skipped_cached"] += 1
-                continue
+                return
             base = {
                 "id": iid,
                 "source_id": src.id,
@@ -388,10 +394,10 @@ async def generate(
                     if err.kind in STOP_KINDS:
                         stats["stopped"] = f"rewrite: {err}"
                         log(f"stopped: {err}. Re-run later to resume.")
-                        break
+                        return
                     stats["errors"] += 1
                     write({**base, "status": "error", "stage": "rewrite", "error": str(err)})
-                    continue
+                    return
                 stats["http_429"] += n429
                 count(tok)
                 row = {**base, "claim": new, "change": change, "usage": {"rewrite": tok}}
@@ -405,10 +411,10 @@ async def generate(
                 if err.kind in STOP_KINDS:
                     stats["stopped"] = f"check: {err}"
                     log(f"stopped: {err}. Re-run later to resume (the rewrite is cached).")
-                    break
+                    return
                 stats["errors"] += 1
                 write({**row, "status": "error", "stage": "check", "error": str(err)})
-                continue
+                return
             tok = {"prompt_tokens": j.prompt_tokens, "completion_tokens": j.completion_tokens}
             count(tok)
             keep = decide(j.label)
@@ -432,6 +438,14 @@ async def generate(
                 f"{stats['dropped']}, errors {stats['errors']}, "
                 f"{stats['prompt_tokens'] + stats['completion_tokens']} tokens"
             )
+
+        sem = asyncio.Semaphore(max(1, concurrency))
+
+        async def guarded(src: Source) -> None:
+            async with sem:
+                await one(src)
+
+        await asyncio.gather(*(guarded(s) for s in sources))
     return stats
 
 
@@ -461,15 +475,30 @@ def summarize(path: Path, phash: str) -> dict[str, Any]:
 
 
 async def _main(a: argparse.Namespace) -> None:
-    cfg = J.Config.from_env()  # repr hides the key; never print cfg.api_key
+    cfg = J.Config.from_env(provider=a.provider, model=a.model)  # repr hides the key
     sources = sample(load_sources(a.sources), a.seed, a.limit)
+    groq = a.provider == "groq"  # only Groq's free tier needs client-side pacing
+    rpm = a.rpm if a.rpm is not None else (30 if groq else 0)
+    tpm = a.tpm if a.tpm is not None else (8000 if groq else 0)
     out = Path(a.out)
-    print(f"{len(sources)} source examples, model {cfg.model}, prompt {prompt_hash(cfg.model)}")
+    phash = prompt_hash(cfg.model, cfg.variant())
+    print(f"{len(sources)} source examples, model {cfg.model}, prompt {phash}")
     async with httpx.AsyncClient() as client:
         stats = await generate(
-            sources, cfg, out, a.seed, RateLimiter(a.rpm, a.tpm), client, a.retry_errors
+            sources,
+            cfg,
+            out,
+            a.seed,
+            RateLimiter(rpm, tpm),
+            client,
+            a.retry_errors,
+            concurrency=a.concurrency,
         )
-    print(json.dumps({"run": stats, "cache": summarize(out, prompt_hash(cfg.model))}, indent=2))
+    print(
+        json.dumps(
+            {"run": stats, "cache": summarize(out, prompt_hash(cfg.model, cfg.variant()))}, indent=2
+        )
+    )
 
 
 def main() -> None:
@@ -483,8 +512,20 @@ def main() -> None:
         default=["scifact", "citint", "healthver"],
     )
     ap.add_argument("--out", default=str(OUT))
-    ap.add_argument("--rpm", type=int, default=30, help="requests per minute (0 = no limit)")
-    ap.add_argument("--tpm", type=int, default=8000, help="tokens per minute (0 = no limit)")
+    ap.add_argument(
+        "--provider",
+        choices=sorted(J.PROVIDERS),
+        default="groq",
+        help="groq (GROQ_API_KEY), ollama (Ollama Cloud, OLLAMA_API_KEY) or local (own server)",
+    )
+    ap.add_argument("--model", default=None, help="override the provider's default model")
+    ap.add_argument("--concurrency", type=int, default=1, help="parallel source examples")
+    ap.add_argument(
+        "--rpm", type=int, default=None, help="requests per minute (0 = none; groq default 30)"
+    )
+    ap.add_argument(
+        "--tpm", type=int, default=None, help="tokens per minute (0 = none; groq default 8000)"
+    )
     ap.add_argument("--retry-errors", action="store_true")
     a = ap.parse_args()
     asyncio.run(_main(a))

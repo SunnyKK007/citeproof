@@ -4,8 +4,10 @@ trains exactly the code in this repository.
     python kaggle/build_notebook.py                     # BM25 evidence (the first model)
     python kaggle/build_notebook.py --retrieval hybrid  # hybrid evidence, separate notebook
     python kaggle/build_notebook.py --v2                # v2: + HealthVer + synthetic negatives
+    python kaggle/build_notebook.py --synth             # synthetic hard negatives on a GPU
 
---v2 writes only kaggle/citeproof_claim_verifier_v2.ipynb and leaves the other notebooks alone.
+--v2 writes only kaggle/citeproof_claim_verifier_v2.ipynb and --synth only
+kaggle/citeproof_synth_hard_negatives.ipynb; neither touches the other notebooks.
 """
 
 import argparse
@@ -16,6 +18,7 @@ from pathlib import Path
 ap = argparse.ArgumentParser()
 ap.add_argument("--retrieval", choices=["bm25", "hybrid"], default="bm25")
 ap.add_argument("--v2", action="store_true", help="emit only the v2 notebook")
+ap.add_argument("--synth", action="store_true", help="emit only the synthetic-data notebook")
 ARGS = ap.parse_args()
 RETRIEVAL = ARGS.retrieval
 HYBRID = RETRIEVAL == "hybrid"
@@ -60,10 +63,10 @@ def build_v2() -> Path:
 
 Fine-tunes BioLinkBERT-base to decide whether a cited paper **supports**, **misrepresents**
 or is **unrelated** to a claim. v2 trains on SciFact train + **HealthVer train** +
-Citation-Integrity train + **synthetic hard negatives** (claims rewritten by
-openai/gpt-oss-120b with one named distortion, kept only when an independent second call
-did not judge them supported; built from training examples only, by
-`python -m citeproof.claims.synth`). Model selection and temperature scaling stay on
+Citation-Integrity train + **synthetic hard negatives** (claims rewritten by an open LLM
+with one named distortion, kept only when an independent second call did not judge them
+supported; built from training examples only by `python -m citeproof.claims.synth`, e.g. with
+Qwen3-14B in `citeproof_synth_hard_negatives.ipynb`; the model is recorded on every row). Model selection and temperature scaling stay on
 Citation-Integrity dev. Reported, never used for selection: SciFact dev, Citation-Integrity
 test, HealthVer dev (every epoch) and HealthVer test. Evidence retrieval: {RETRIEVAL}.
 
@@ -218,6 +221,167 @@ compare with v1: Citation-Integrity test macro-F1 0.488, HealthVer test 0.284).
     out = ROOT / "kaggle" / f"citeproof_claim_verifier_v2{suffix}.ipynb"
     out.write_text(json.dumps(nb, indent=1))
     return out
+
+
+SYNTH_MODEL = "Qwen/Qwen3-14B-AWQ"  # Apache-2.0; 4-bit, fits a 16 GB T4
+
+
+def build_synth() -> Path:
+    """Synthetic hard negatives with an open model served by vLLM on Kaggle's free GPUs:
+    synth.py runs unchanged against the local OpenAI-compatible server (provider "local")."""
+    files = ["__init__.py", "bm25.py", "datasets.py", "judge.py", "synth.py"]
+    env = (
+        "export PYTHONPATH=/kaggle/working/src CITEPROOF_DATA=/tmp/citeproof/raw\n"
+        f"export CITEPROOF_LOCAL_MODEL={SYNTH_MODEL}\n"
+    )
+    out = "/kaggle/working/hard_negatives.jsonl"
+    cells = [
+        md(f"""
+# CiteProof: synthetic hard negatives on a free Kaggle GPU
+
+Runs `python -m citeproof.claims.synth` (the code in this repository, embedded below) against
+an open model served by [vLLM](https://docs.vllm.ai) inside this notebook, so no paid API is
+used. Model: `{SYNTH_MODEL}` (Apache-2.0), thinking turned off, JSON-schema output.
+
+For each SUPPORTS example from the **train** splits (SciFact, Citation-Integrity, HealthVer)
+the model rewrites the claim with one named distortion; a second, independent call (the
+unchanged judge prompt, which never sees the original claim or the distortion) must then not
+call the new claim supported, or the pair is dropped. Kept pairs are labelled MISREPRESENTS.
+
+**Before running:**
+1. Use the same **private** Kaggle dataset as the v2 training notebook (the `raw/` folders).
+   To resume an earlier run, also add that run's `hard_negatives.jsonl` to the dataset.
+2. **Add Input** > your dataset.
+3. Settings, Accelerator: **GPU T4 x2**; Internet: **On** (installs vLLM, downloads the model).
+4. **Save Version > Save & Run All (Commit)**. The run is resumable: if the session ends
+   first, add the output `hard_negatives.jsonl` to your dataset and run again; finished
+   items are skipped. `LIMIT` in the run cell caps the number of source examples (0 = all,
+   about 5,460).
+5. Download `hard_negatives.jsonl` from the **Output** tab into `~/citeproof/data/synthetic/`,
+   then add it to the dataset for the v2 training notebook.
+"""),
+        code("""
+!nvidia-smi --query-gpu=name,memory.total --format=csv
+import torch
+assert torch.cuda.is_available(), "Turn on a GPU: Settings > Accelerator > GPU T4 x2"
+cap = torch.cuda.get_device_capability()
+assert cap >= (7, 5), f"vLLM needs compute capability 7.5+ (got {cap}); choose GPU T4 x2"
+print("GPUs:", torch.cuda.device_count())
+"""),
+        code("""
+%%bash
+# Installs the latest vLLM; pin a version here (e.g. vllm==X.Y.Z) if a release breaks on T4.
+pip install -q -U vllm 2>&1 | tail -3
+python -c "import vllm; print('vllm', vllm.__version__)"
+"""),
+        code(f"""
+# Link the uploaded training data into the layout the loaders read (outside /kaggle/working,
+# so it is not copied into the notebook's output); copy a previous run's file to resume.
+import shutil
+from pathlib import Path
+
+def find(name, required=True):
+    hits = sorted(p for p in Path("/kaggle/input").rglob(name) if "__MACOSX" not in p.parts)
+    assert hits or not required, f"{{name}} not found under /kaggle/input: add your dataset"
+    return hits[0] if hits else None
+
+raw = Path("/tmp/citeproof/raw")
+links = {{
+    raw / "scifact" / "data": find("claims_train.jsonl").parent,
+    raw / "citint" / "Citation-Integrity-main" / "Data" / "multivers-format":
+        find("claims-train.jsonl").parent,
+    raw / "healthver": find("healthver_train.csv").parent,
+}}
+for dst, src in links.items():
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.is_symlink() or dst.exists():
+        dst.unlink()
+    dst.symlink_to(src)
+    print(dst, "->", src)
+prev = find("hard_negatives.jsonl", required=False)
+if prev and not Path("{out}").exists():
+    shutil.copy(prev, "{out}")
+    print("resuming from", prev)
+"""),
+        code("""
+import os
+os.makedirs("/kaggle/working/src/citeproof/claims", exist_ok=True)
+open("/kaggle/working/src/citeproof/__init__.py", "w").close()
+"""),
+    ]
+    for f in files:
+        body = (SRC / f).read_text()
+        cells.append(code(f"%%writefile /kaggle/working/src/citeproof/claims/{f}\n{body}"))
+    cells += [
+        code(f"""
+%%bash
+# Start the OpenAI-compatible server in the background and wait until it answers.
+# Both T4s via tensor parallelism; half precision (T4 has no bf16).
+cd /tmp
+nohup vllm serve {SYNTH_MODEL} --port 8000 --dtype half --tensor-parallel-size 2 \\
+    --max-model-len 4096 --gpu-memory-utilization 0.90 > /tmp/vllm.log 2>&1 &
+for i in $(seq 1 120); do
+    if curl -sf localhost:8000/v1/models > /dev/null; then echo "server up after $((i*10)) s"; exit 0; fi
+    sleep 10
+done
+tail -50 /tmp/vllm.log; echo "server did not start"; exit 1
+"""),
+        code(
+            "%%bash\n"
+            + env
+            + "cd /kaggle/working\n"
+            + "# Smoke test: 5 source examples, then look at the rows.\n"
+            + "python -u -m citeproof.claims.synth --provider local --limit 5 --concurrency 4 "
+            + f"--out {out}\n"
+            + f"tail -2 {out} | cut -c1-600\n"
+        ),
+        code(
+            "%%bash\n"
+            + env
+            + "cd /kaggle/working\n"
+            + "LIMIT=0  # source examples (0 = all); the sample is stable, so raising it extends it\n"
+            + "python -u -m citeproof.claims.synth --provider local --concurrency 16 "
+            + f'--limit "$LIMIT" --out {out} 2>&1 | grep -v " done: " | tail -40\n'
+        ),
+        code(f"""
+import json
+from collections import Counter
+rows = {{}}
+for line in open("{out}", encoding="utf-8"):
+    if line.strip():
+        r = json.loads(line)
+        rows[r["id"]] = r
+final = list(rows.values())
+print("items", len(final), dict(Counter(r["status"] for r in final)))
+kept = [r for r in final if r["status"] == "kept"]
+print("kept by source", dict(Counter(r["source"] for r in kept)))
+print("kept by distortion", dict(Counter(r["distortion"] for r in kept)))
+print("check label of kept", dict(Counter(r["check"]["label"] for r in kept)))
+"""),
+        md(f"""
+**Done.** Download `hard_negatives.jsonl` from the Output tab. Model `{SYNTH_MODEL}` is
+recorded on every row, and its prompt hash differs from the Groq pilot's, so the two sets
+never mix in the cache. Every kept row keeps the check's label, so items the check called
+UNRELATED rather than MISREPRESENTS can be filtered out before training if wanted.
+"""),
+    ]
+    nb = {
+        "cells": cells,
+        "metadata": {
+            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+            "language_info": {"name": "python"},
+        },
+        "nbformat": 4,
+        "nbformat_minor": 5,
+    }
+    path = ROOT / "kaggle" / "citeproof_synth_hard_negatives.ipynb"
+    path.write_text(json.dumps(nb, indent=1))
+    return path
+
+
+if ARGS.synth:
+    print("wrote", build_synth())
+    sys.exit(0)
 
 
 if ARGS.v2:

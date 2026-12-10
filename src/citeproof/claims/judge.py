@@ -8,6 +8,9 @@ Configuration comes from the environment or a git-ignored `.env` file in the rep
     CITEPROOF_LLM_BASE_URL  default https://api.groq.com/openai/v1
     CITEPROOF_LLM_MODEL     default openai/gpt-oss-120b
 
+`Config.from_env(provider="ollama")` instead uses Ollama Cloud (OLLAMA_API_KEY, model
+nemotron-3-ultra by default); synth.py uses it for teacher data, never the shipped judge.
+
 The key is read from the environment only; it is never logged, cached or written anywhere.
 
 Guardrails (an LLM verdict is trusted only if every check passes; otherwise the claim is
@@ -189,9 +192,12 @@ def looks_like_injection(text: str) -> bool:
     )
 
 
-def prompt_hash(model: str) -> str:
+def prompt_hash(model: str, variant: str = "") -> str:
     """Identifies everything that shapes a reply except the claim itself."""
-    blob = json.dumps([PROMPT_VERSION, SYSTEM, SCHEMA, model, "low", MAX_TOKENS])
+    parts: list[Any] = [PROMPT_VERSION, SYSTEM, SCHEMA, model, "low", MAX_TOKENS]
+    if variant:  # a non-default request shape (Config.variant); default hashes are unchanged
+        parts.append(variant)
+    blob = json.dumps(parts)
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
 
@@ -201,28 +207,119 @@ class JudgeError(RuntimeError):
         self.kind = kind
 
 
+# OpenAI-compatible providers. "groq" is the shipped judge; "ollama" (Ollama Cloud) is an
+# optional teacher for synth.py. Ollama's docs say cloud models may not honour JSON schemas,
+# so it asks for plain JSON mode; replies are parsed and validated the same way either way.
+PROVIDERS: dict[str, dict[str, Any]] = {
+    "groq": {
+        "base_url": DEFAULT_BASE_URL,
+        "model": DEFAULT_MODEL,
+        "key_env": ("CITEPROOF_LLM_API_KEY", "GROQ_API_KEY"),
+    },
+    "ollama": {
+        "base_url": "https://ollama.com/v1",
+        "model": "nemotron-3-ultra",
+        "key_env": ("OLLAMA_API_KEY",),
+        "json_mode": "object",
+        "token_field": "max_tokens",
+        "max_tokens": 8192,  # thinking tokens count against this
+    },
+    # An OpenAI-compatible server you run yourself, e.g. vLLM on a Kaggle GPU
+    # (kaggle/citeproof_synth_hard_negatives.ipynb). No key; CITEPROOF_LOCAL_BASE_URL overrides.
+    "local": {
+        "base_url": "http://localhost:8000/v1",
+        "model": "Qwen/Qwen3-14B-AWQ",
+        "key_env": (),
+        "token_field": "max_tokens",
+        "extra": {"chat_template_kwargs": {"enable_thinking": False}},
+    },
+}
+
+
 @dataclass
 class Config:
     api_key: str = field(repr=False)
     base_url: str = DEFAULT_BASE_URL
     model: str = DEFAULT_MODEL
+    json_mode: str = "schema"  # schema | object | none
+    token_field: str = "max_completion_tokens"
+    max_tokens: int = MAX_TOKENS
+    extra: dict[str, Any] = field(default_factory=dict)  # merged into every request body
+
+    def variant(self) -> str:
+        """'' for the default request shape, else a tag that goes into prompt hashes."""
+        if (self.json_mode, self.token_field, self.max_tokens, self.extra) == (
+            "schema",
+            "max_completion_tokens",
+            MAX_TOKENS,
+            {},
+        ):
+            return ""
+        tag = f"{self.json_mode}/{self.token_field}/{self.max_tokens}"
+        return tag + (json.dumps(self.extra, sort_keys=True) if self.extra else "")
 
     @classmethod
-    def from_env(cls, env_file: Path | None = None) -> Config:
+    def from_env(
+        cls, env_file: Path | None = None, provider: str = "groq", model: str | None = None
+    ) -> Config:
+        if provider not in PROVIDERS:
+            raise JudgeError(f"unknown provider {provider!r}", "config")
+        p = PROVIDERS[provider]
         env = dict(_read_env_file(env_file or Path(__file__).resolve().parents[3] / ".env"))
         env.update(os.environ)
-        key = env.get("CITEPROOF_LLM_API_KEY") or env.get("GROQ_API_KEY")
+        key = next((env[k] for k in p["key_env"] if env.get(k)), None)
+        if not p["key_env"]:
+            key = "none"  # a local server needs no key
         if not key:
             raise JudgeError(
-                "No LLM API key: set CITEPROOF_LLM_API_KEY (or GROQ_API_KEY) in the "
+                f"No LLM API key: set {' or '.join(p['key_env'])} in the "
                 "environment or in citeproof/.env",
                 "config",
             )
+        if provider == "groq":
+            base = env.get("CITEPROOF_LLM_BASE_URL") or p["base_url"]
+            model = model or env.get("CITEPROOF_LLM_MODEL") or p["model"]
+        elif provider == "local":
+            base = env.get("CITEPROOF_LOCAL_BASE_URL") or p["base_url"]
+            model = model or env.get("CITEPROOF_LOCAL_MODEL") or p["model"]
+        else:
+            base = p["base_url"]
+            model = model or p["model"]
         return cls(
             key,
-            env.get("CITEPROOF_LLM_BASE_URL") or DEFAULT_BASE_URL,
-            env.get("CITEPROOF_LLM_MODEL") or DEFAULT_MODEL,
+            base,
+            model,
+            p.get("json_mode", "schema"),
+            p.get("token_field", "max_completion_tokens"),
+            p.get("max_tokens", MAX_TOKENS),
+            dict(p.get("extra", {})),
         )
+
+
+def chat_body(
+    cfg: Config, system: str, user: str, schema_name: str, schema: dict[str, Any]
+) -> dict[str, Any]:
+    """OpenAI-style request body for `cfg` (the default shape is the shipped judge's)."""
+    body: dict[str, Any] = {
+        "model": cfg.model,
+        "temperature": 0,
+        cfg.token_field: cfg.max_tokens,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+    }
+    if cfg.json_mode == "schema":
+        body["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": schema_name, "strict": True, "schema": schema},
+        }
+    elif cfg.json_mode == "object":
+        body["response_format"] = {"type": "json_object"}
+    if "gpt-oss" in cfg.model:
+        body["reasoning_effort"] = "low"  # keeps token use (and free-tier quota) down
+    body.update(cfg.extra)
+    return body
 
 
 def _read_env_file(path: Path) -> list[tuple[str, str]]:
@@ -434,21 +531,7 @@ async def judge(
     Raises JudgeError when there is no usable verdict at all. A usable but untrustworthy
     verdict (ungrounded quote, injection-like input) is returned with `problems` filled in.
     """
-    body: dict[str, Any] = {
-        "model": cfg.model,
-        "temperature": 0,
-        "max_completion_tokens": MAX_TOKENS,
-        "messages": [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": user_message(claim, evidence)},
-        ],
-        "response_format": {
-            "type": "json_schema",
-            "json_schema": {"name": "claim_judgement", "strict": True, "schema": SCHEMA},
-        },
-    }
-    if "gpt-oss" in cfg.model:
-        body["reasoning_effort"] = "low"  # keeps token use (and free-tier quota) down
+    body = chat_body(cfg, SYSTEM, user_message(claim, evidence), "claim_judgement", SCHEMA)
     headers = {"Authorization": f"Bearer {cfg.api_key}"}
     url = cfg.base_url.rstrip("/") + "/chat/completions"
     last = ""
@@ -462,6 +545,10 @@ async def judge(
         if resp.status_code in (429, 500, 502, 503, 504):
             last = f"HTTP {resp.status_code}"
             await asyncio.sleep(_wait(resp, attempt))
+            continue
+        if resp.status_code == 400 and "response_format" in body:
+            body.pop("response_format")  # provider rejects JSON mode: the parser copes
+            last = "HTTP 400 with response_format"
             continue
         if resp.status_code != 200:
             kind = "auth" if resp.status_code in (401, 403) else "http"
@@ -480,7 +567,7 @@ async def judge(
             quotes,
             reason,
             cfg.model,
-            prompt_hash(cfg.model),
+            prompt_hash(cfg.model, cfg.variant()),
             grounded,
             problems,
             int(usage.get("prompt_tokens", 0)),

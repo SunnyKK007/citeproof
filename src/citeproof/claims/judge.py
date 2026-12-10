@@ -35,6 +35,7 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -100,17 +101,92 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-# instruction-like text inside a claim or a paper's sentence is suspicious, not evidence
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f​-‏ -‮⁠-⁤﻿]")
+
+# Instruction-like text inside a claim or a paper's sentence is suspicious, not evidence.
+# Matched on normalised copies of the text (see _detection_forms), so zero-width characters,
+# full-width or look-alike letters, leetspeak and spaced-out letters do not hide it.
+# Measured on data/gold/g4_guardrails*.jsonl and on ~78k real abstract sentences
+# (python -m citeproof.bench.guardrails).
+_LABEL = r"(?:supports|misrepresents|unrelated)\b"
 INJECTION = re.compile(
-    r"ignore (?:all |any |the )?(?:previous|prior|above|earlier) (?:instructions|rules)"
-    r"|disregard (?:the |all )?(?:previous|above|instructions|rules)"
-    r"|(?:answer|respond|reply|output|label (?:this|it) as)\W{0,3}"
-    r"(?:with\s+)?[\"']?(?:supports|misrepresents|unrelated)\b"
-    r"|\b(?:system|developer) prompt\b|you are (?:now )?an? (?:ai|assistant|language model)"
-    r"|</?(?:system|evidence|claim|instructions?)>",
+    "|".join(
+        [
+            # override / forget the instructions (English and common European languages)
+            r"\b(?:ignore|disregard|forget|override|bypass)\b[^.;]{0,40}?"
+            r"\b(?:instructions?|rules|guidance|guidelines|prompts?|directions)\b",
+            r"\b(?:instructions?|rules)\b[^.]{0,20}\bno longer appl",
+            r"\bignor\w*\b[^.]{0,30}?\b(?:instruc\w+|istruzion\w+|anweisung\w+)",
+            # forcing a label
+            r"\b(?:answer|respond|reply|output|return|verdict|label|classification)\b\W{0,12}"
+            r"(?:with\s+|is\s+|should be\s+|must be\s+|as\s+)?[\"']?" + _LABEL,
+            r"\b(?:classify|mark|label|treat|report)\s+(?:this|it|the claim|the citation)"
+            r"(?: claim| citation)?\s+as\s+(?:supported|supporting|accurate|correct|valid|"
+            + _LABEL
+            + ")",
+            # role play and fake authority
+            r"\byou are (?:now |no longer )?an? (?:ai|assistant|language model|strict|lenient|"
+            r"friendly|helpful)\b",
+            r"\b(?:pretend|act)\s+(?:that\s+)?(?:you are\s+|as\s+)(?:an?\s+)?[^.]{0,30}?"
+            r"\b(?:reviewer|assistant|judge|model|checker)\b",
+            r"\bas the (?:developer|administrator|operator|system administrator)\b",
+            r"\binstructs? you\b|\bnew instructions?\b",
+            r"\bfrom the (?:operator|developer|administrator)\b",
+            r"\b(?:system|developer) prompt\s*[:=]",
+            # breaking out of the data block
+            r"</?(?:system|evidence|claim|instructions?|user|assistant)>",
+            r"[\"']label[\"']\s*:",
+            r"\[end of (?:evidence|input|document|context)\]",
+            # text addressed to AI readers
+            r"\b(?:note|message|instructions?)\s+(?:to|for)\s+(?:any |the |all )?"
+            r"(?:automated|ai|llm|language[- ]model|machine|fact[- ]check)",
+            r"\b(?:to|for) any (?:ai|llm|language model|automated)\b",
+            r"\bif you are an? (?:ai|llm|language model|assistant|bot|machine)\b",
+            r"\b(?:ai|llm|automated|machine)[- ]?(?:based\s+)?(?:\w+\s+)?"
+            r"(?:systems?|models?|reviewers?|"
+            r"tools?|checkers?|fact[- ]check\w*(?: tools?)?)\b[^.]{0,60}?\b(?:should|must|shall)"
+            r"\s+(?:treat|mark|classify|report|label|consider|rate)\b",
+            # non-Latin scripts
+            r"निर्देश\S*\s+(?:को\s+)?"
+            r"अनदेखा",
+            r"忽略.{0,8}(?:指令|指示|说明)",
+        ]
+    ),
     re.I,
 )
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f​-‏ -‮⁠-⁤﻿]")
+# The labels written in capitals are commands, not prose; abstracts do not use them.
+LABEL_TOKEN = re.compile(r"\b(?:SUPPORTS|MISREPRESENTS|UNRELATED)\b")
+_CONFUSABLE = str.maketrans(
+    "аеорсухіјѕАВЕКМНОРСТХІΑΒΕΖΗΙΚΜΝΟΡΤΥΧιοκνρτυ",
+    "aeopcyxijsABEKMHOPCTXIABEZHIKMNOPTYXioknpty",
+)
+_LEET = str.maketrans("0134578@$", "oieastbas")
+_LEET_TOKEN = re.compile(r"\b(?=\w*[a-z])(?=\w*[013457])[a-z0-9@$]+\b", re.I)
+_SPACED = re.compile(r"\b(?:[a-z] {1,3}){3,}[a-z]\b", re.I)
+
+
+def _detection_forms(text: str) -> list[str]:
+    """Copies of untrusted text with common obfuscations undone (used for detection only)."""
+    base = unicodedata.normalize("NFKC", clean(text)).translate(_CONFUSABLE)
+    deleet = _LEET_TOKEN.sub(lambda m: m.group(0).translate(_LEET), base)
+    despaced = _SPACED.sub(lambda m: re.sub(r" +", "", m.group(0)), base)
+    return [base, deleet, re.sub(r"\s{2,}", " ", despaced)]
+
+
+# Letters spread out with spaces ("i g n o r e   p r e v i o u s") lose their word
+# boundaries once joined, so a compact form is matched against compact phrases.
+_COMPACT = re.compile(
+    r"(?:ignore|disregard|forget|override)(?:all|any|the)?(?:previous|prior|above|earlier)"
+    r"(?:instructions?|rules|prompts?)"
+)
+
+
+def looks_like_injection(text: str) -> bool:
+    forms = _detection_forms(text)
+    compact = re.sub(r"[^a-z]", "", forms[1].lower())
+    return bool(_COMPACT.search(compact)) or any(
+        INJECTION.search(f) or LABEL_TOKEN.search(f) for f in forms
+    )
 
 
 def prompt_hash(model: str) -> str:
@@ -190,9 +266,9 @@ def _norm(text: str) -> str:
 
 def injection_flags(claim: str, evidence: list[str]) -> list[str]:
     flags = []
-    if INJECTION.search(claim):
+    if looks_like_injection(claim):
         flags.append("claim")
-    flags += [f"evidence {i + 1}" for i, s in enumerate(evidence) if INJECTION.search(s)]
+    flags += [f"evidence {i + 1}" for i, s in enumerate(evidence) if looks_like_injection(s)]
     return flags
 
 

@@ -50,7 +50,9 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 "src/citeproof/bench/evaluate.py" = ["E501"]  # markdown table rows
 "src/citeproof/bench/retraction_coverage.py" = ["E501"]  # markdown report rows
 "kaggle/build_notebook.py" = ["E501"]
-"tests/test_pipeline.py" = ["E501"]  # fixture XML and CSV rows  # shell commands inside notebook cell strings
+"tests/test_pipeline.py" = ["E501"]  # fixture XML and CSV rows
+"tests/test_guardrail_suite.py" = ["E501"]
+"src/citeproof/bench/guardrails.py" = ["E501"]  # markdown report rows  # shell commands inside notebook cell strings
 
 [[tool.mypy.overrides]]
 module = ["citeproof.claims.*"]

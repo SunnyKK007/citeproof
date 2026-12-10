@@ -173,7 +173,10 @@ class _RedactSecrets(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         record.msg = self._clean(str(record.msg))
         if isinstance(record.args, tuple):
-            record.args = tuple(self._clean(str(a)) for a in record.args)
+            # numbers stay numbers ("%d" in httpx's format); URLs and the rest are redacted
+            record.args = tuple(
+                a if isinstance(a, int | float) else self._clean(str(a)) for a in record.args
+            )
         return True
 
 

@@ -299,3 +299,22 @@ async def test_doi_registry_lookup() -> None:
     assert await doiorg.registered(http, "10.1/missing") is False
     assert await doiorg.registered(http, "10.1/blocked") is None
     await http.aclose()
+
+
+def test_redaction_keeps_numeric_log_args() -> None:
+    import logging
+
+    from citeproof.http import _redactor
+
+    rec = logging.LogRecord(
+        "httpx",
+        logging.INFO,
+        __file__,
+        1,
+        'HTTP Request: %s %s "%s %d %s"',
+        ("GET", "https://x.org/a?api_key=SECRET&db=pubmed", "HTTP/1.1", 404, "Not Found"),
+        None,
+    )
+    assert _redactor.filter(rec)
+    msg = rec.getMessage()
+    assert "404" in msg and "SECRET" not in msg and "api_key=REDACTED" in msg

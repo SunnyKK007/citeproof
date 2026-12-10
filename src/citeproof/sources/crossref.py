@@ -10,10 +10,10 @@ from __future__ import annotations
 import os
 import re
 from typing import Any
-from urllib.parse import quote
 
 from ..http import HttpClient
 from ..models import PaperRecord
+from . import doi_path
 
 BASE = "https://api.crossref.org/works"
 NAME = "crossref"
@@ -78,7 +78,10 @@ def to_record(item: dict[str, Any]) -> PaperRecord | None:
 
 async def by_doi(http: HttpClient, doi: str) -> PaperRecord | None:
     # Encode the DOI: old Wiley SICI DOIs contain '#', '<' and '>', and '?' is legal too
-    body = await http.get_json(f"{BASE}/{quote(doi, safe='/:;()')}", _params(), ttl=DOI_TTL)
+    path = doi_path(doi)
+    if path is None:
+        return None
+    body = await http.get_json(f"{BASE}/{path}", _params(), ttl=DOI_TTL)
     return to_record(body.get("message") or {}) if isinstance(body, dict) else None
 
 

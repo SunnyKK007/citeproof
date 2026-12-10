@@ -63,6 +63,19 @@ def prf(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
     return p, r, (2 * p * r / (p + r) if p + r else 0.0)
 
 
+def row_for(it: Item, res: CitationResult) -> dict[str, Any]:
+    return {
+        **asdict(it),
+        "pred": predicted_class(res),
+        "verdict": res.verdict.value,
+        "confidence": res.confidence,
+        "flags": res.flags,
+        "failed": res.sources_failed,
+        "match_pmid": res.match.pmid if res.match else None,
+        "explanation": res.explanation,
+    }
+
+
 async def run(
     items: list[Item], out: str | Path, concurrency: int = 8, http: HttpClient | None = None
 ) -> list[dict[str, Any]]:
@@ -87,16 +100,9 @@ async def run(
             before = client.requests
             res = await check_reference(client, it.raw)
             row = {
-                **asdict(it),
-                "pred": predicted_class(res),
-                "verdict": res.verdict.value,
-                "confidence": res.confidence,
-                "flags": res.flags,
-                "failed": res.sources_failed,
+                **row_for(it, res),
                 "seconds": round(time.monotonic() - t, 2),
                 "requests_seen": client.requests - before,
-                "match_pmid": res.match.pmid if res.match else None,
-                "explanation": res.explanation,
             }
             async with lock:
                 with open(out, "a", encoding="utf-8") as fh:
@@ -148,7 +154,7 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
     for r in exact:
         by_style[r["style"]][1] += 1
         by_style[r["style"]][0] += r["verdict"] == "verified"
-    secs = sorted(r["seconds"] for r in rows)
+    secs = sorted(r.get("seconds", 0.0) for r in rows)
     return {
         "n": n,
         "accuracy": correct / n if n else 0.0,
@@ -200,7 +206,12 @@ def report(m: dict[str, Any], title: str = "G1 resolver benchmark") -> str:
         f"| Problem detection precision | {_pct(m['detection']['precision'])} |",
         f"| False alarm rate on correct references | {_pct(m['detection']['false_alarm_rate'])} [{_ci(m['detection']['false_alarm_ci'])}] |",
         f'| False "not found" on real papers | {_pct(m["false_not_found_rate"])} [{_ci(m["false_not_found_ci"])}] |',
-        f"| Retraction recall | {_pct(m['retraction_recall'])} [{_ci(m['retraction_recall_ci'])}] |",
+        (
+            f"| Retraction recall | {_pct(m['retraction_recall'])} "
+            f"[{_ci(m['retraction_recall_ci'])}] |"
+            if m["confusion"]["retracted"] and sum(m["confusion"]["retracted"].values())
+            else "| Retraction recall | n/a (no retracted papers in this set) |"
+        ),
         f'| Strict 4-class accuracy ("check by hand" counts as wrong) | {_pct(m["accuracy"])} [{_ci(m["accuracy_ci"])}] |',
         f"| Strict macro-F1 | {m['macro_f1']:.3f} |",
         f'| "Check by hand" rate | {_pct(m["abstain_rate"])} |',

@@ -2,7 +2,7 @@
 
 Each item is a reference string with a known answer:
 
-- exact:  a real paper, rendered correctly (Vancouver, APA or Nature style)
+- exact:  a real paper, rendered correctly (Vancouver, APA, Nature or chatbot style)
 - minor:  a real paper with one metadata error (year, volume, page, author order, DOI typo)
 - major:  a fabrication of a kind documented for LLMs (invented paper, real DOI on an
           invented title, chimera of two papers, one-word title edit)
@@ -221,7 +221,24 @@ def nature(p: Paper, doi: bool) -> str:
     return s + (f" https://doi.org/{p.doi}" if doi and p.doi else "")
 
 
-STYLES = {"vancouver": vancouver, "apa": apa, "nature": nature}
+def chatbot(p: Paper, doi: bool) -> str:
+    """The way chat assistants write references: Markdown emphasis, quoted titles, full
+    journal names and PubMed links, in two common shapes chosen by PMID."""
+    journal = p.journal_full or p.journal_abbr
+    issue = f"({p.issue})" if p.issue else ""
+    if int(p.pmid) % 2:
+        names = [f"{s} {i}" for s, i in map(_split, p.authors[:2])]
+        auth = ", ".join(names) + (", et al." if len(p.authors) > 2 else ".")
+        s = f'{auth} "{p.title}." *{journal}*. {p.year};{p.volume}{issue}:{p.pages}.'
+        return s + (f" DOI: {p.doi}" if doi and p.doi else "")
+    sur = _split(p.authors[0])[0]
+    auth = sur + (" et al." if len(p.authors) > 1 else "")
+    s = f"{auth} ({p.year}). **{p.title}**. *{journal}*, {p.volume}{issue}, {_full_pages(p.pages)}."
+    link = f"https://doi.org/{p.doi}" if doi and p.doi else ""
+    return s + (f" {link}" if link else f" https://pubmed.ncbi.nlm.nih.gov/{p.pmid}/")
+
+
+STYLES = {"vancouver": vancouver, "apa": apa, "nature": nature, "chatbot": chatbot}
 
 
 # --------------------------------------------------------------------------- corruptions
@@ -314,7 +331,9 @@ def corrupt_major(
 # --------------------------------------------------------------------------- build
 
 
-async def build(n_base: int = 200, n_retracted: int = 80, seed: int = 7) -> list[Item]:
+async def build(
+    n_base: int = 200, n_retracted: int = 80, seed: int = 7, per_topic: int = 12
+) -> list[Item]:
     rng = random.Random(seed)
     http = HttpClient()
     try:
@@ -325,7 +344,7 @@ async def build(n_base: int = 200, n_retracted: int = 80, seed: int = 7) -> list
                 f"({topic}) AND journal article[pt] AND hasabstract AND english[la] "
                 f"AND {y}:{y + 4}[dp]"
             )
-            for paper in await _papers(http, term, 12):
+            for paper in await _papers(http, term, per_topic):
                 if not paper.retracted:
                     pool.setdefault(paper.pmid, paper)
         retracted: dict[str, Paper] = {}
@@ -346,7 +365,9 @@ async def build(n_base: int = 200, n_retracted: int = 80, seed: int = 7) -> list
     style_names = list(STYLES)
 
     def add(paper: Paper, gold: str, corruption: str, i: int, cite_doi: bool | None = None) -> None:
-        style = style_names[i % len(style_names)]
+        # (i + i // 4) rather than i: corruption kinds also cycle with i % 4, and using i
+        # alone would give every style exactly one kind of fabrication
+        style = style_names[(i + i // 4) % len(style_names)]
         doi = cite_doi if cite_doi is not None else (i % 2 == 0)
         items.append(
             Item(

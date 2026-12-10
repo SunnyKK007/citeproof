@@ -17,6 +17,11 @@ from .models import ParsedReference
 # allow < > ( ) inside DOIs (SICI DOIs); trailing junk is trimmed in _clean_doi.
 DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"]+)", re.IGNORECASE)
 PMID_RE = re.compile(r"\bPMID:?\s*(\d{1,9})\b", re.IGNORECASE)
+# links chat assistants add: pubmed.ncbi.nlm.nih.gov/12345/ and ncbi.nlm.nih.gov/pubmed/12345
+PUBMED_URL_RE = re.compile(r"\bncbi\.nlm\.nih\.gov/(?:pubmed/)?(\d{1,9})\b", re.IGNORECASE)
+# Markdown emphasis from chat assistants: **bold** (usually the title), *italic* (journal)
+_BOLD_RE = re.compile(r"\*\*([^*]{10,}?)\*\*|__([^_]{10,}?)__")
+_MD_LINK_RE = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 PMCID_RE = re.compile(r"\b(PMC\d{4,9})\b", re.IGNORECASE)
 # widen to 1800-2099 (old classics like Fleming 1929 were missed).
 YEAR_RE = re.compile(r"\b(18\d{2}|19\d{2}|20\d{2})\b")
@@ -179,6 +184,10 @@ def _first_author(raw: str) -> str | None:
             return " ".join(words)
         if words[0][0].isupper():
             return words[0]
+    # chat style "Smith et al. (2020)" / "Smith and Jones (2020)" / "Smith & Jones"
+    m = re.match(rf"((?:(?:{particles})\s+)*{name})\s+(?:et\s+al\b|and\s|&\s)", raw)
+    if m and m.group(1).split()[-1][0].isupper():
+        return m.group(1)
     # APA / Harvard / Chicago "Smith, J." / "Müller, H."
     m = re.match(rf"((?:(?:{particles})\s+)*{name}),", raw)
     if m and m.group(1).split()[-1][0].isupper():
@@ -279,12 +288,22 @@ def _year(text: str, title: str | None) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def _markdown(raw: str) -> tuple[str, str | None]:
+    """(text without Markdown, bold span). Chat assistants bold the title."""
+    raw = _MD_LINK_RE.sub(r"\1 \2", raw)
+    bold = _BOLD_RE.search(raw)
+    title = (bold.group(1) or bold.group(2)).strip(" .") if bold else None
+    text = _BOLD_RE.sub(lambda m: m.group(1) or m.group(2), raw)
+    text = re.sub(r"(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])", r"\1", text)  # *Journal*
+    return text, title
+
+
 def parse_reference(raw: str) -> ParsedReference:
-    raw = re.sub(r"\s+", " ", raw).strip()
+    raw, bold_title = _markdown(re.sub(r"\s+", " ", raw).strip())
     doi_m = DOI_RE.search(raw)
-    pmid_m = PMID_RE.search(raw)
+    pmid_m = PMID_RE.search(raw) or PUBMED_URL_RE.search(raw)
     pmcid_m = PMCID_RE.search(raw)
-    title = _title(raw)
+    title = bold_title or _title(raw)
     novol = _strip_ids(raw)
     vp = (
         VOL_PAGE_RE.search(novol)

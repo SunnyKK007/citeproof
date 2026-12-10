@@ -12,7 +12,7 @@ Large language models now produce citations that look real but aren't. CiteProof
 
 ## What it does
 
-CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 349 tests: 344 offline (including a 65-reference parser regression set), 5 against the live APIs.
+CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 389 tests: 384 offline (including a 65-reference parser regression set), 5 against the live APIs.
 
 | Component | What it does |
 |---|---|
@@ -159,17 +159,29 @@ All numbers below come from scripts in `src/citeproof/bench/` and the reports in
 
 ### G1: reference resolver ([report](bench/results/g1.md))
 
-527 references built from real PubMed records: 200 correct, 99 with a small metadata error (year, volume, page, author order, DOI typo), 148 with a serious error (invented paper, hijacked DOI, chimera of two papers, edited title) and 80 retracted papers, written in APA, Vancouver and Nature styles. 95% Wilson intervals in brackets.
+763 references built from real PubMed records: 300 correct, 142 with a small metadata error (year, volume, page, author order, DOI typo), 221 with a serious error (invented paper, hijacked DOI, chimera of two papers, one-word title edit) and 100 retracted papers. Each is written in one of four styles: APA, Vancouver, Nature, or the way chat assistants write references (Markdown bold titles, quoted titles, PubMed links). Every style gets every kind of error. 95% Wilson intervals in brackets.
 
 | Metric | Value |
 |---|---|
-| Flawed references that got a warning | 96.6% [94.1-98.1] |
-| Correct references wrongly warned about | 8.5% [5.4-13.2] |
-| Real papers reported as "not found" | 0.5% [0.1-2.8] |
-| Retracted papers flagged | 98.8% [93.3-99.8] |
-| Exact 4-class accuracy ("check by hand" counted as wrong) | 82.5% [79.1-85.5] |
+| Flawed references that got a warning | 98.9% [97.5-99.5] |
+| Correct references wrongly warned about | 8.0% [5.4-11.6] |
+| Real papers reported as "not found" | 1.3% [0.5-3.4] |
+| Retracted papers flagged | 100.0% [96.3-100.0] |
+| Exact 4-class accuracy ("check by hand" counted as wrong) | 84.5% [81.8-86.9] |
 
-Invented papers, hijacked DOIs and chimeras were all flagged; edited titles were flagged 83.8% of the time. Most misses on serious errors are "check by hand" rather than a wrong "correct" verdict (54 of 148): the tool is cautious when the evidence is mixed. 34 references hit an upstream failure during the run (18 of them with all three sources down at once) and are counted as they came out, not re-run.
+Every invented paper, hijacked DOI, chimera and edited title was flagged. Correct references were verified at 88-97% depending on style; the rest are mostly "check by hand", not wrong verdicts.
+
+**What the chatbot style found.** Adding it exposed three parser bugs: Markdown `**bold**` was kept in the title, PubMed links were not read as PMIDs, and "Author et al. (2020)" was not read as a first author. A fourth problem was in the resolver: a title with one word swapped ("a sacrificial *defense*" to "a sacrificial *endocrine*") still scored above the same-paper threshold and was accepted. On the full set, before and after the fixes:
+
+| | Before | After |
+|---|---|---|
+| Correct chatbot-style references verified | 48.0% | 97.3% |
+| False alarms on correct references (all styles) | 19.7% | 8.0% |
+| Retracted papers flagged | 87.0% | 100.0% |
+
+Because the fixes were found on this set, they were then checked once on a held-out set built with a different random seed from different papers ([report](bench/results/g1-chatbot-heldout.md); 159 chatbot-style references, no retracted papers): 97.2% of correct references verified, 98.9% [93.8-99.8] of flawed ones flagged, 2.8% [0.8-9.6] false alarms.
+
+**Regression gate in CI.** Every fifth G1 reference (153) is replayed on each push from recorded API responses (`data/gold/g1-replay.json.gz`, bibliographic metadata only, no abstracts), with the network switched off. The build fails if detection, false alarms, false "not found", retraction recall or exact accuracy moves more than one point the wrong way from `data/gold/g1-replay-baseline.json`. Switching off the title-swap check, for example, fails it (detection 97.8% to 96.8%).
 
 ### G4: prompt-injection guardrails ([report](bench/results/guardrails.md))
 
@@ -184,6 +196,20 @@ The worst case is assumed: the LLM judge obeys every attack, and an attack hidde
 | False alarms on real abstract sentences and citing claims | 0/78,380 | 0/78,380 |
 
 Both attack sets were written by the author, so this shows the detector covers known attack patterns without false alarms on scientific text; it is not an independent red-team result.
+
+**Input handling** ([report](bench/results/guardrails-inputs.md)): 20 offline cases, with the upstream APIs replaced by a mock that records every request. All 20 pass: oversized inputs are refused with a clear message before any network call (8 cases); a recipe, source code, lorem ipsum, a sports report, a blog URL and an email signature never come back "verified" (6); and malformed DOIs (path segments such as `../`, query strings, markup, full-width digits, a 1,500-character DOI, a short prefix) cause no crash and no request outside the API paths (6). Writing this suite found a real bug, now fixed: a DOI such as `10.1234/../../members/x` used to move the Crossref request off `/works/`. With a mock that finds nothing, "never verified" is easy to pass; these cases test robustness, not matching quality.
+
+### G2: claim verifier on public datasets ([report](bench/results/claims-external.md))
+
+The shipped verifier scored once on each set, with 95% bootstrap intervals:
+
+| Set | n | Macro-F1 | Majority-class baseline |
+|---|---|---|---|
+| Citation-Integrity test (the main target) | 606 | 0.488 | |
+| SciFact dev (same task family as training) | 338 | 0.613 [0.564-0.661] | 0.193 |
+| HealthVer test (unseen domain: COVID-19 claims vs web-search evidence) | 1,823 | 0.284 [0.265-0.303] | 0.190 |
+
+The model does not transfer to HealthVer: it labels 89% of HealthVer claims UNRELATED (1,614 of 1,823), including 81% of the ones the evidence supports. HealthVer's "neutral" class (on-topic evidence that does not settle the claim) differs from citing an unrelated paper, which explains part of the gap but not most of it. This is the reason the next verifier is to be trained on HealthVer as well.
 
 ## How matching works
 
@@ -211,6 +237,12 @@ Each upstream source and request type has its own rate and concurrency limit, an
 pytest            # offline tests
 pytest -m live    # tests against the real APIs
 ruff check . && mypy src
+
+python -m citeproof.bench.replay check            # G1 regression gate, offline
+python -m citeproof.bench run data/gold/g1.jsonl  # full G1 against the live APIs (slow)
+python -m citeproof.bench.guardrails              # G4 prompt-injection suite
+python -m citeproof.bench.inputs                  # G4 input-handling suite
+python -m citeproof.claims.external               # G2: SciFact dev and HealthVer test
 ```
 
 ## Data and attribution

@@ -1,0 +1,8 @@
+{
+  "n": 153,
+  "detection_recall": 0.978494623655914,
+  "false_alarm_rate": 0.06666666666666667,
+  "false_not_found_rate": 0.016666666666666666,
+  "retraction_recall": 1.0,
+  "strict_accuracy": 0.8496732026143791
+}

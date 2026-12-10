@@ -48,3 +48,30 @@ def test_split_numbered_list_joins_wrapped_lines() -> None:
 
 def test_split_one_per_line() -> None:
     assert len(split_references(f"{VANCOUVER}\n{APA}")) == 2
+
+
+def test_chat_markdown_bold_title_and_pubmed_link() -> None:
+    r = parse_reference(
+        "Smialowski et al. (2006). **Will my protein crystallize? A sequence-based predictor**. "
+        "*Proteins*, 62(2), 343-355. https://pubmed.ncbi.nlm.nih.gov/16315316/"
+    )
+    assert r.title == "Will my protein crystallize? A sequence-based predictor"
+    assert r.first_author == "Smialowski" and r.pmid == "16315316"
+    assert r.year == 2006 and r.volume == "62" and r.first_page == "343"
+
+
+def test_chat_quoted_title_and_italic_journal() -> None:
+    r = parse_reference(
+        'Hoo JY, Kumari Y, et al. "Zebrafish: A Versatile Animal Model for Fertility '
+        'Research." *BioMed research international*. 2016;2016:9732780.'
+    )
+    assert r.title == "Zebrafish: A Versatile Animal Model for Fertility Research"
+    assert r.first_author == "Hoo" and "*" not in r.raw
+
+
+def test_markdown_link_keeps_url() -> None:
+    r = parse_reference(
+        "Smith and Jones (2019). **A long enough title about sepsis outcomes**. "
+        "[PubMed](https://www.ncbi.nlm.nih.gov/pubmed/31234567)"
+    )
+    assert r.pmid == "31234567" and r.first_author == "Smith"

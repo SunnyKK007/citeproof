@@ -1,114 +1,113 @@
 {
-  "n": 527,
-  "accuracy": 0.825426944971537,
+  "n": 763,
+  "accuracy": 0.8453473132372215,
   "accuracy_ci": [
-    0.7906936409008535,
-    0.8554501428568625
+    0.8179671108306706,
+    0.8692673845331697
   ],
-  "macro_f1": 0.8871399934856776,
-  "abstain_rate": 0.13282732447817835,
+  "macro_f1": 0.9011320154468038,
+  "abstain_rate": 0.11533420707732635,
   "per_class": {
     "exact": {
-      "precision": 0.9432989690721649,
-      "recall": 0.915,
-      "f1": 0.9289340101522843,
-      "support": 200
+      "precision": 0.9822064056939501,
+      "recall": 0.92,
+      "f1": 0.9500860585197934,
+      "support": 300
     },
     "minor": {
-      "precision": 0.9354838709677419,
-      "recall": 0.8787878787878788,
-      "f1": 0.90625,
-      "support": 99
+      "precision": 0.8791946308724832,
+      "recall": 0.9225352112676056,
+      "f1": 0.9003436426116839,
+      "support": 142
     },
     "major": {
-      "precision": 0.945054945054945,
-      "recall": 0.581081081081081,
-      "f1": 0.7196652719665272,
-      "support": 148
+      "precision": 0.9517241379310345,
+      "recall": 0.6244343891402715,
+      "f1": 0.7540983606557377,
+      "support": 221
     },
     "retracted": {
       "precision": 1.0,
-      "recall": 0.9875,
-      "f1": 0.9937106918238994,
-      "support": 80
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 100
     }
   },
   "confusion": {
     "exact": {
-      "exact": 183,
-      "abstain": 11,
-      "major": 2,
-      "minor": 4
+      "exact": 276,
+      "abstain": 8,
+      "minor": 11,
+      "major": 5
     },
     "minor": {
-      "minor": 87,
+      "minor": 131,
+      "abstain": 4,
       "exact": 5,
-      "abstain": 5,
       "major": 2
     },
     "major": {
-      "major": 86,
-      "abstain": 54,
-      "exact": 6,
-      "minor": 2
+      "major": 138,
+      "abstain": 76,
+      "minor": 7
     },
     "retracted": {
-      "retracted": 79,
-      "major": 1
+      "retracted": 100
     }
   },
   "detection": {
-    "precision": 0.948948948948949,
-    "recall": 0.9663608562691132,
-    "f1": 0.9575757575757576,
+    "precision": 0.950207468879668,
+    "recall": 0.9892008639308856,
+    "f1": 0.9693121693121693,
     "recall_ci": [
-      0.9407766502253242,
-      0.9811146717849671
+      0.9749717963400859,
+      0.9953787465421253
     ],
-    "false_alarm_rate": 0.085,
+    "false_alarm_rate": 0.08,
     "false_alarm_ci": [
-      0.05374529946985246,
-      0.13189688544235392
+      0.05434646978454494,
+      0.11627401141355304
     ]
   },
-  "false_not_found_rate": 0.005,
+  "false_not_found_rate": 0.013333333333333334,
   "false_not_found_ci": [
-    0.0008831459893662054,
-    0.02777439986977148
+    0.005196877684679467,
+    0.03377606084644991
   ],
-  "retraction_recall": 0.9875,
+  "retraction_recall": 1.0,
   "retraction_recall_ci": [
-    0.9325356757603457,
-    0.9977900813816939
+    0.9630051925239981,
+    0.9999999999999999
   ],
   "detection_by_corruption": {
     "major:chimera": 1.0,
     "major:hijacked_doi": 1.0,
     "major:invented": 1.0,
-    "major:title_edit": 0.8378378378378378,
-    "minor:author_order": 0.9375,
+    "major:title_edit": 1.0,
+    "minor:author_order": 0.96875,
     "minor:doi_typo": 1.0,
-    "minor:page": 0.9,
-    "minor:volume": 0.9583333333333334,
-    "minor:year": 0.9375
+    "minor:page": 0.9411764705882353,
+    "minor:volume": 0.9642857142857143,
+    "minor:year": 0.9655172413793104
   },
   "corruption_counts": {
-    "major:chimera": 37,
-    "major:hijacked_doi": 36,
-    "major:invented": 38,
-    "major:title_edit": 37,
-    "minor:author_order": 16,
-    "minor:doi_typo": 23,
-    "minor:page": 20,
-    "minor:volume": 24,
-    "minor:year": 16
+    "major:chimera": 56,
+    "major:hijacked_doi": 52,
+    "major:invented": 57,
+    "major:title_edit": 56,
+    "minor:author_order": 32,
+    "minor:doi_typo": 19,
+    "minor:page": 34,
+    "minor:volume": 28,
+    "minor:year": 29
   },
   "verified_by_style": {
-    "apa": 0.9104477611940298,
-    "nature": 0.8939393939393939,
-    "vancouver": 0.9402985074626866
+    "apa": 0.8933333333333333,
+    "chatbot": 0.9733333333333334,
+    "nature": 0.9333333333333333,
+    "vancouver": 0.88
   },
-  "upstream_failures": 34,
-  "latency_p50": 1.3,
-  "latency_p95": 29.79
+  "upstream_failures": 0,
+  "latency_p50": 0.01,
+  "latency_p95": 10.9
 }

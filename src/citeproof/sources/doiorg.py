@@ -8,9 +8,8 @@ https://www.handle.net/proxy_servlet.html
 
 from __future__ import annotations
 
-from urllib.parse import quote
-
 from ..http import HttpClient
+from . import doi_path
 
 BASE = "https://hdl.handle.net/api/handles"
 TTL = 30 * 86400.0  # registrations are permanent; a 404 is cached for a day by HttpClient
@@ -18,8 +17,11 @@ TTL = 30 * 86400.0  # registrations are permanent; a 404 is cached for a day by 
 
 async def registered(http: HttpClient, doi: str) -> bool | None:
     """True if registered, False if not, None if the handle server could not be asked."""
+    path = doi_path(doi)
+    if path is None:
+        return False  # not a well-formed DOI, so nothing can be registered under it
     try:
-        body = await http.get_json(f"{BASE}/{quote(doi, safe='/:;()')}", {"type": "URL"}, ttl=TTL)
+        body = await http.get_json(f"{BASE}/{path}", {"type": "URL"}, ttl=TTL)
     except Exception:
         return None
     if body is None:  # HTTP 404: responseCode 100, handle not found

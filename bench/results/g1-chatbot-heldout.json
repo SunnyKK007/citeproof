@@ -1,0 +1,104 @@
+{
+  "n": 159,
+  "accuracy": 0.8364779874213837,
+  "accuracy_ci": [
+    0.7711829107605901,
+    0.8858973439163476
+  ],
+  "macro_f1": 0.8646014790593104,
+  "abstain_rate": 0.11320754716981132,
+  "per_class": {
+    "exact": {
+      "precision": 0.9859154929577465,
+      "recall": 0.9722222222222222,
+      "f1": 0.979020979020979,
+      "support": 72
+    },
+    "minor": {
+      "precision": 0.825,
+      "recall": 0.9705882352941176,
+      "f1": 0.8918918918918919,
+      "support": 34
+    },
+    "major": {
+      "precision": 1.0,
+      "recall": 0.5660377358490566,
+      "f1": 0.7228915662650602,
+      "support": 53
+    },
+    "retracted": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 0
+    }
+  },
+  "confusion": {
+    "exact": {
+      "exact": 70,
+      "minor": 2
+    },
+    "minor": {
+      "minor": 33,
+      "exact": 1
+    },
+    "major": {
+      "abstain": 18,
+      "major": 30,
+      "minor": 5
+    },
+    "retracted": {}
+  },
+  "detection": {
+    "precision": 0.9772727272727273,
+    "recall": 0.9885057471264368,
+    "f1": 0.9828571428571428,
+    "recall_ci": [
+      0.937726515139851,
+      0.9979681445755221
+    ],
+    "false_alarm_rate": 0.027777777777777776,
+    "false_alarm_ci": [
+      0.007650861466140468,
+      0.09574358168906721
+    ]
+  },
+  "false_not_found_rate": 0.0,
+  "false_not_found_ci": [
+    0.0,
+    0.05065293981139638
+  ],
+  "retraction_recall": 0.0,
+  "retraction_recall_ci": [
+    0.0,
+    0.0
+  ],
+  "detection_by_corruption": {
+    "major:chimera": 1.0,
+    "major:hijacked_doi": 1.0,
+    "major:invented": 1.0,
+    "major:title_edit": 1.0,
+    "minor:author_order": 1.0,
+    "minor:doi_typo": 1.0,
+    "minor:page": 0.8,
+    "minor:volume": 1.0,
+    "minor:year": 1.0
+  },
+  "corruption_counts": {
+    "major:chimera": 12,
+    "major:hijacked_doi": 14,
+    "major:invented": 14,
+    "major:title_edit": 13,
+    "minor:author_order": 3,
+    "minor:doi_typo": 11,
+    "minor:page": 5,
+    "minor:volume": 7,
+    "minor:year": 8
+  },
+  "verified_by_style": {
+    "chatbot": 0.9722222222222222
+  },
+  "upstream_failures": 1,
+  "latency_p50": 4.75,
+  "latency_p95": 62.32
+}

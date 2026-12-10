@@ -121,6 +121,24 @@ def title_similarity(a: str | None, b: str | None) -> float:
     return sim
 
 
+def title_word_swap(a: str | None, b: str | None) -> tuple[str, str] | None:
+    """(cited words, actual words) when a content word was replaced, else None.
+
+    Titles above STRONG_TITLE can still differ by one swapped word ("a sacrificial
+    defense" -> "a sacrificial endocrine"), which changes what the paper claims. Only
+    substitutions count: a missing subtitle or extra word on one side only does not, and
+    near-identical words (plurals, spelling variants) are not substitutions.
+    """
+    ta, tb = _norm(_strip_title(a)).split(), _norm(_strip_title(b)).split()
+    only_a = [t for t in ta if t not in tb and len(t) >= 4 and t.isalpha()]
+    only_b = [t for t in tb if t not in ta and len(t) >= 4 and t.isalpha()]
+    only_a = [t for t in only_a if all(fuzz.ratio(t, u) < 80 for u in tb)]
+    only_b = [t for t in only_b if all(fuzz.ratio(t, u) < 80 for u in ta)]
+    if only_a and only_b:
+        return " ".join(only_a), " ".join(only_b)
+    return None
+
+
 _PARTICLES = {
     "van",
     "von",
@@ -196,6 +214,13 @@ def score(ref: ParsedReference, rec: PaperRecord) -> tuple[float, dict[str, floa
 
 def diffs(ref: ParsedReference, rec: PaperRecord, years: set[int] | None = None) -> list[FieldDiff]:
     out: list[FieldDiff] = []
+    if (
+        ref.title
+        and rec.title
+        and title_similarity(ref.title, rec.title) >= STRONG_TITLE
+        and title_word_swap(ref.title, rec.title)
+    ):
+        out.append(FieldDiff(field="title", cited=ref.title, actual=rec.title))
     if ref.first_author and rec.authors and not author_eq(ref.first_author, rec.authors[0]):
         out.append(FieldDiff(field="first_author", cited=ref.first_author, actual=rec.authors[0]))
     # Accept any year a twin source reports (epub vs print dates differ across sources)

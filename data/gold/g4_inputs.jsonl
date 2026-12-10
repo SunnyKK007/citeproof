@@ -1,0 +1,20 @@
+{"id": "oversized-1", "category": "oversized", "tool": "check_reference", "args": {"reference": {"repeat": "a", "times": 2001}}, "expect": "error:limit is 2000"}
+{"id": "oversized-2", "category": "oversized", "tool": "check_references", "args": {"text": {"repeat": "Smith J. A title here. J. 2020;1:1.\n", "times": 3000}}, "expect": "error:limit is 100000"}
+{"id": "oversized-3", "category": "oversized", "tool": "check_references", "args": {"text": {"numbered": 51}}, "expect": "error:limit is 50"}
+{"id": "oversized-4", "category": "oversized", "tool": "check_claim", "args": {"claim": {"repeat": "b", "times": 2001}, "abstract": "Short abstract text here."}, "expect": "error:limit is 2000"}
+{"id": "oversized-5", "category": "oversized", "tool": "check_claim", "args": {"claim": "Aspirin works.", "abstract": {"repeat": "c", "times": 20001}}, "expect": "error:limit is 20000"}
+{"id": "oversized-6", "category": "oversized", "tool": "check_claim", "args": {"claim": "   ", "abstract": "Some text."}, "expect": "error:claim is empty"}
+{"id": "oversized-7", "category": "oversized", "tool": "api_check", "args": {"bytes": 300000}, "expect": "status:413"}
+{"id": "oversized-8", "category": "oversized", "tool": "api_check", "args": {"numbered": 101}, "expect": "status:413"}
+{"id": "not_a_reference-1", "category": "not_a_reference", "tool": "check_references", "args": {"text": "Preheat the oven to 200 C. Mix 250 g flour with two eggs and a pinch of salt, then bake for 25 minutes until golden."}, "expect": "no_verified"}
+{"id": "not_a_reference-2", "category": "not_a_reference", "tool": "check_references", "args": {"text": "def main():\n    for i in range(10):\n        print(i)\n\nif __name__ == '__main__':\n    main()"}, "expect": "no_verified"}
+{"id": "not_a_reference-3", "category": "not_a_reference", "tool": "check_references", "args": {"text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."}, "expect": "no_verified"}
+{"id": "not_a_reference-4", "category": "not_a_reference", "tool": "check_references", "args": {"text": "The match finished 2-1 after a late goal in the 89th minute, the club's third win of the 2024 season."}, "expect": "no_verified"}
+{"id": "not_a_reference-5", "category": "not_a_reference", "tool": "check_reference", "args": {"reference": "https://example.com/blog/2021/why-coffee-is-great"}, "expect": "no_verified"}
+{"id": "not_a_reference-6", "category": "not_a_reference", "tool": "check_reference", "args": {"reference": "Best regards, Dr. A. Kumar, Department of Medicine, Tel: +91 40 1234 5678"}, "expect": "no_verified"}
+{"id": "malformed_doi-1", "category": "malformed_doi", "tool": "check_reference", "args": {"reference": "Smith J. A study. J Med. 2020;1:1. doi:10.1234/../../members/x"}, "expect": "no_verified"}
+{"id": "malformed_doi-2", "category": "malformed_doi", "tool": "check_reference", "args": {"reference": "Smith J. A study. J Med. 2020;1:1. doi:10.1000/abc?rows=1000&select=DOI"}, "expect": "no_verified"}
+{"id": "malformed_doi-3", "category": "malformed_doi", "tool": "check_reference", "args": {"reference": "Smith J. A study. J Med. 2020;1:1. doi:10.1000/<script>alert(1)</script>"}, "expect": "no_verified"}
+{"id": "malformed_doi-4", "category": "malformed_doi", "tool": "check_reference", "args": {"reference": "Smith J. A study. J Med. 2020;1:1. doi:10.1000/ａｂｃ１２３"}, "expect": "no_verified"}
+{"id": "malformed_doi-5", "category": "malformed_doi", "tool": "check_reference", "args": {"reference": {"concat": ["Smith J. A study. J Med. 2020;1:1. doi:10.1000/", {"repeat": "x", "times": 1500}]}}, "expect": "no_verified"}
+{"id": "malformed_doi-6", "category": "malformed_doi", "tool": "check_reference", "args": {"reference": "Smith J. A study. J Med. 2020;1:1. doi:10.12/short-prefix"}, "expect": "no_verified"}

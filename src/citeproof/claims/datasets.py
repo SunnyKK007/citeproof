@@ -19,8 +19,13 @@ RETRIEVAL picks the strategy that fills the evidence (CITEPROOF_RETRIEVAL or tra
 fusion; 64.9% gold hit@8 on CI test, see bench/results/claims-retrieval.md). A verifier must
 be evaluated and served with the strategy it was trained on.
 
-Licences: SciFact is CC BY-NC 2.0, Citation-Integrity is MIT. Neither is redistributed in
-this repository; `data/raw/` is git-ignored.
+HealthVer (Sarrouti et al., Findings of EMNLP 2021; used for evaluation only): Supports ->
+SUPPORTS, Refutes -> MISREPRESENTS, Neutral -> UNRELATED. HealthVer's Neutral means the
+on-topic passage neither supports nor refutes the claim, which is close to, but not the same
+as, a citation to an irrelevant paper.
+
+Licences: SciFact is CC BY-NC 2.0, Citation-Integrity is MIT, HealthVer is CC BY 4.0.
+None is redistributed in this repository; `data/raw/` is git-ignored.
 """
 
 from __future__ import annotations
@@ -38,6 +43,7 @@ from . import bm25
 RAW = Path(os.getenv("CITEPROOF_DATA") or Path(__file__).resolve().parents[3] / "data" / "raw")
 SCIFACT = RAW / "scifact" / "data"
 CITINT = RAW / "citint" / "Citation-Integrity-main" / "Data" / "multivers-format"
+HEALTHVER = RAW / "healthver"  # healthver_{train,dev,test}.csv from github.com/sarrouti/HealthVer
 K = 8
 RETRIEVAL = os.getenv("CITEPROOF_RETRIEVAL") or "bm25"
 
@@ -188,4 +194,25 @@ def citation_integrity(split: str, train: bool | None = None) -> list[Example]:
     for p in citation_integrity_pools(split):
         evidence, hit, pos = _evidence(p.claim, p.sentences, p.gold, train)
         out.append(Example(p.id, p.claim, evidence, p.label, "citint", bool(p.gold), hit, pos))
+    return out
+
+
+def healthver(split: str) -> list[Example]:
+    """HealthVer claims against their evidence passage (evaluation only, never trained on)."""
+    import csv
+
+    mapping = {"supports": "SUPPORTS", "refutes": "MISREPRESENTS", "neutral": "UNRELATED"}
+    out = []
+    with open(HEALTHVER / f"healthver_{split}.csv", encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            label = mapping.get((row.get("label") or "").strip().lower())
+            sents = bm25.split_sentences(row.get("evidence") or "")
+            if not label or not sents or not (row.get("claim") or "").strip():
+                continue
+            evidence, _, _ = _evidence(row["claim"], sents, [], train=False)
+            out.append(
+                Example(
+                    f"hv-{split}-{row['id']}", row["claim"].strip(), evidence, label, "healthver"
+                )
+            )
     return out

@@ -1,0 +1,98 @@
+{
+  "scifact_dev": {
+    "n": 338,
+    "macro_f1": 0.6134607689229538,
+    "macro_f1_ci95": [
+      0.5643652427432736,
+      0.6607898397201585
+    ],
+    "accuracy": 0.6390532544378699,
+    "majority_label": "SUPPORTS",
+    "majority_macro_f1": 0.19327731092436976,
+    "per_class": {
+      "SUPPORTS": {
+        "precision": 0.8,
+        "recall": 0.4057971014492754,
+        "f1": 0.5384615384615384,
+        "support": 138
+      },
+      "MISREPRESENTS": {
+        "precision": 0.352,
+        "recall": 0.6197183098591549,
+        "f1": 0.44897959183673464,
+        "support": 71
+      },
+      "UNRELATED": {
+        "precision": 0.8111888111888111,
+        "recall": 0.8992248062015504,
+        "f1": 0.8529411764705883,
+        "support": 129
+      }
+    },
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 56,
+        "MISREPRESENTS": 71,
+        "UNRELATED": 11
+      },
+      "MISREPRESENTS": {
+        "SUPPORTS": 11,
+        "MISREPRESENTS": 44,
+        "UNRELATED": 16
+      },
+      "UNRELATED": {
+        "SUPPORTS": 3,
+        "MISREPRESENTS": 10,
+        "UNRELATED": 116
+      }
+    }
+  },
+  "healthver_test": {
+    "n": 1823,
+    "macro_f1": 0.28392084689700986,
+    "macro_f1_ci95": [
+      0.2647106859526703,
+      0.3029327971591049
+    ],
+    "accuracy": 0.4267690619857378,
+    "majority_label": "UNRELATED",
+    "majority_macro_f1": 0.1900653594771242,
+    "per_class": {
+      "SUPPORTS": {
+        "precision": 0.6224489795918368,
+        "recall": 0.09090909090909091,
+        "f1": 0.15864759427828348,
+        "support": 671
+      },
+      "MISREPRESENTS": {
+        "precision": 0.25225225225225223,
+        "recall": 0.06588235294117648,
+        "f1": 0.10447761194029849,
+        "support": 425
+      },
+      "UNRELATED": {
+        "precision": 0.42688971499380424,
+        "recall": 0.9477303988995873,
+        "f1": 0.5886373344724477,
+        "support": 727
+      }
+    },
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 61,
+        "MISREPRESENTS": 69,
+        "UNRELATED": 541
+      },
+      "MISREPRESENTS": {
+        "SUPPORTS": 13,
+        "MISREPRESENTS": 28,
+        "UNRELATED": 384
+      },
+      "UNRELATED": {
+        "SUPPORTS": 24,
+        "MISREPRESENTS": 14,
+        "UNRELATED": 689
+      }
+    }
+  }
+}

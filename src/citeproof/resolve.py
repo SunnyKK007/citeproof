@@ -600,8 +600,11 @@ def apply_retraction_index(cands: list[PaperRecord]) -> list[PaperRecord]:
             notices.append("correction")
         if st.retracted and not c.is_retracted:
             notices.append("retraction_index")  # only the offline index knew
-        out.append(c.model_copy(update={"is_retracted": c.is_retracted or st.retracted,
-                                        "notices": notices}))
+        out.append(
+            c.model_copy(
+                update={"is_retracted": c.is_retracted or st.retracted, "notices": notices}
+            )
+        )
     return out
 
 

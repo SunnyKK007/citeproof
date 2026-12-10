@@ -24,7 +24,7 @@ Since July 2026 Crossref applies polite-pool limits per `mailto` address, and in
   - `references[].reftype` `Retraction in`, `Expression of concern in` and `Erratum in`. These cost no extra request.
 - **Retraction notices:** a notice title that names the cited paper also counts as a retraction.
 
-Planned: an offline index of the daily [Retraction Watch CSV](https://gitlab.com/crossref/retraction-watch-data). About 5,000 retractions in it have neither a DOI nor a PMID, so they can only be matched by title.
+Known limitation: about 5,000 retractions in the [Retraction Watch data](https://gitlab.com/crossref/retraction-watch-data) have neither a DOI nor a PMID, so they can only be matched by title.
 
 ## Efficiency measures
 

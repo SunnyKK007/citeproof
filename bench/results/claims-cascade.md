@@ -23,4 +23,4 @@ Judge: openai/gpt-oss-120b, prompt 24b24a09ff0e. Guardrails fixed before any cal
 
 Chosen tau = 0.50 (highest guarded dev macro-F1; ties -> fewer calls).
 
-Test not judged yet: run `judge --split test --tau 0.50`.
+Judged on the dev split.

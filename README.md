@@ -10,18 +10,16 @@ Check biomedical citations before a reviewer does. Paste a reference list and Ci
 
 Large language models now produce citations that look real but aren't. CiteProof checks each one against the public record and shows its evidence.
 
-## Status
+## What it does
 
-Working now: reference parsing for eight citation styles, the PubMed / Crossref / Europe PMC clients, candidate scoring, verdicts with field-level diffs and machine-readable flags, retraction detection, the claim-support verifier, a guardrailed LLM second opinion, a CLI, a REST API and an MCP server. 238 tests: 233 offline (including a 65-reference parser regression set), 5 against the live APIs.
+CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. It runs as a CLI, a REST API and an MCP server. 238 tests: 233 offline (including a 65-reference parser regression set), 5 against the live APIs.
 
-| Stage | What it does | Status |
-|---|---|---|
-| 0. Resolve | Find the real paper, diff the metadata, flag retractions | working |
-| 1. Small verifier | Fine-tuned BioLinkBERT judges claim support from the cited abstract (test micro-F1 0.55 on Citation-Integrity) | working |
-| 2. LLM judge | Uncertain claims get a second opinion that must quote the abstract verbatim; disagreements are flagged, never overwritten | working |
-| MCP server | Use CiteProof from Claude, Cursor and other MCP clients | working |
-| Pipeline | Daily PubMed update files and Retraction Watch data into a bronze, silver and gold lake | planned |
-| Benchmark | Public measurement of citation hallucination across chatbots | planned |
+| Component | What it does |
+|---|---|
+| Resolver | Finds the real paper, diffs the metadata, flags retractions and corrections |
+| Claim verifier | Fine-tuned BioLinkBERT judges claim support from the cited abstract (test micro-F1 0.55 on Citation-Integrity) |
+| LLM judge | Uncertain claims get a second opinion that must quote the abstract verbatim; disagreements are flagged, never overwritten |
+| MCP server | Use CiteProof from Claude, Cursor and other MCP clients |
 
 ## Quick start
 

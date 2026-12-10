@@ -71,15 +71,11 @@ Citation-Integrity dev. Reported, never used for selection: SciFact dev, Citatio
 test, HealthVer dev (every epoch) and HealthVer test. Evidence retrieval: {RETRIEVAL}.
 
 **Before running:**
-1. Make a **private** Kaggle dataset (SciFact is CC BY-NC 2.0 and is not ours to republish)
-   from your local `citeproof/data` folder with this layout (zip upload is fine):
-   - `raw/scifact/data/` (`corpus.jsonl`, `claims_train.jsonl`, `claims_dev.jsonl`)
-   - `raw/citint/Citation-Integrity-main/Data/multivers-format/` (`corpus.jsonl`,
-     `claims-train.jsonl`, `claims-dev.jsonl`, `claims-test.jsonl`)
-   - `raw/healthver/` (`healthver_train.csv`, `healthver_dev.csv`, `healthver_test.csv`)
-   - `synthetic/hard_negatives.jsonl`
-2. **Add Input** > your dataset. The next cells find the files wherever Kaggle mounts them.
-3. Settings, Accelerator: **GPU T4 x2**; Internet: **On** (to download BioLinkBERT).
+1. Run `citeproof_synth_hard_negatives.ipynb` first. Then here: **Add Input > Your Work >**
+   that notebook, so its `hard_negatives.jsonl` output is an input.
+2. The training data (SciFact, Citation-Integrity, HealthVer) is downloaded from the original
+   sources at pinned versions if it is not attached; an attached copy is used instead.
+3. Settings, Accelerator: **GPU T4 x2**; Internet: **On** (data and BioLinkBERT).
 4. **Save Version > Save & Run All (Commit)**. The training set is several times larger
    than v1's, so expect a correspondingly longer run. Download `{name}.zip` from the
    saved version's **Output** tab.
@@ -127,12 +123,47 @@ def _show_inputs():
             break
         print("  ", p)
 
+import subprocess, tarfile
+
+# If the data is not attached as an input, download it from the original sources (pinned).
+SOURCES = {
+    "scifact/data.tar.gz": "https://scifact.s3-us-west-2.amazonaws.com/release/latest/data.tar.gz",
+    **{f"citint/Citation-Integrity-main/Data/multivers-format/{f}":
+       "https://raw.githubusercontent.com/ScienceNLP-Lab/Citation-Integrity/"
+       f"e9823957bb263db9ae402351b76d88ff1a723712/Data/multivers-format/{f}"
+       for f in ["claims-train.jsonl", "claims-dev.jsonl", "claims-test.jsonl", "corpus.jsonl"]},
+    **{f"healthver/healthver_{s}.csv":
+       "https://raw.githubusercontent.com/sarrouti/HealthVer/"
+       f"b5feab16b849e78164ef30ea4f41972ebebc42c8/data/healthver_{s}.csv"
+       for s in ["train", "dev", "test"]},
+}
+_downloaded = []
+
+def _download():
+    if _downloaded:
+        return
+    base = Path("/tmp/citeproof/download")
+    print("data not found in the inputs: downloading from the original sources")
+    for rel, url in SOURCES.items():
+        dst = base / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if not dst.exists():
+            subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", str(dst), url], check=True)
+            print("  ", rel)
+        if rel.endswith(".tar.gz"):
+            tarfile.open(dst).extractall(dst.parent)
+    ROOTS.append(base)
+    _downloaded.append(True)
+
 def find(name):
     hits = sorted(p for r in ROOTS for p in _walk(r) if p.name == name)
+    if not hits and name != "hard_negatives.jsonl":
+        _download()  # needs Internet On
+        hits = sorted(p for r in ROOTS for p in _walk(r) if p.name == name)
     if not hits:
         _show_inputs()
-    assert hits, (f"{name} not found under /kaggle/input. Check the Input panel lists your "
-                  "dataset (Add Input > Your Datasets) and that it holds the raw/ folders.")
+    assert hits, (f"{name} not found. For hard_negatives.jsonl: Add Input > Your Work > the "
+                  "synthetic-data notebook (its output), or upload the file as a dataset.")
     if len(hits) > 1:
         print("several", name, "found, using", hits[0])
     return hits[0]
@@ -279,16 +310,17 @@ unchanged judge prompt, which never sees the original claim or the distortion) m
 call the new claim supported, or the pair is dropped. Kept pairs are labelled MISREPRESENTS.
 
 **Before running:**
-1. Use the same **private** Kaggle dataset as the v2 training notebook (the `raw/` folders).
-   To resume an earlier run, also add that run's `hard_negatives.jsonl` to the dataset.
-2. **Add Input** > your dataset.
-3. Settings, Accelerator: **GPU T4 x2**; Internet: **On** (installs vLLM, downloads the model).
-4. **Save Version > Save & Run All (Commit)**. The run is resumable: if the session ends
-   first, add the output `hard_negatives.jsonl` to your dataset and run again; finished
+1. No dataset is needed: with Internet on, the training data (SciFact, Citation-Integrity,
+   HealthVer) is downloaded from the original sources at pinned versions. To resume an
+   earlier run, add that run's output (**Add Input > Your Work >** this notebook) as an input.
+2. Settings, Accelerator: **GPU T4 x2**; Internet: **On** (data, vLLM and the model).
+3. **Save Version > Save & Run All (Commit)**. The run is resumable: if the session ends
+   first, add this notebook's output as an input and run again; finished
    items are skipped. `LIMIT` in the run cell caps the number of source examples (0 = all,
    about 5,460).
-5. Download `hard_negatives.jsonl` from the **Output** tab into `~/citeproof/data/synthetic/`,
-   then add it to the dataset for the v2 training notebook.
+4. For training, open the v2 notebook and **Add Input > Your Work >** this notebook, so it
+   reads `hard_negatives.jsonl` straight from this output (also download a copy into
+   `~/citeproof/data/synthetic/`).
 """),
         code("""
 !nvidia-smi --query-gpu=name,memory.total --format=csv
@@ -337,8 +369,43 @@ def _show_inputs():
             break
         print("  ", p)
 
+import subprocess, tarfile
+
+# If the data is not attached as an input, download it from the original sources (pinned).
+SOURCES = {{
+    "scifact/data.tar.gz": "https://scifact.s3-us-west-2.amazonaws.com/release/latest/data.tar.gz",
+    **{{f"citint/Citation-Integrity-main/Data/multivers-format/{{f}}":
+       "https://raw.githubusercontent.com/ScienceNLP-Lab/Citation-Integrity/"
+       f"e9823957bb263db9ae402351b76d88ff1a723712/Data/multivers-format/{{f}}"
+       for f in ["claims-train.jsonl", "claims-dev.jsonl", "claims-test.jsonl", "corpus.jsonl"]}},
+    **{{f"healthver/healthver_{{s}}.csv":
+       "https://raw.githubusercontent.com/sarrouti/HealthVer/"
+       f"b5feab16b849e78164ef30ea4f41972ebebc42c8/data/healthver_{{s}}.csv"
+       for s in ["train", "dev", "test"]}},
+}}
+_downloaded = []
+
+def _download():
+    if _downloaded:
+        return
+    base = Path("/tmp/citeproof/download")
+    print("data not found in the inputs: downloading from the original sources")
+    for rel, url in SOURCES.items():
+        dst = base / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if not dst.exists():
+            subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", str(dst), url], check=True)
+            print("  ", rel)
+        if rel.endswith(".tar.gz"):
+            tarfile.open(dst).extractall(dst.parent)
+    ROOTS.append(base)
+    _downloaded.append(True)
+
 def find(name, required=True):
     hits = sorted(p for r in ROOTS for p in _walk(r) if p.name == name)
+    if not hits and required:
+        _download()  # needs Internet On
+        hits = sorted(p for r in ROOTS for p in _walk(r) if p.name == name)
     if not hits and required:
         _show_inputs()
     assert hits or not required, (f"{{name}} not found under /kaggle/input. Check the Input "

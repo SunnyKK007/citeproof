@@ -12,7 +12,7 @@ Large language models now produce citations that look real but aren't. CiteProof
 
 ## What it does
 
-CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 248 tests: 243 offline (including a 65-reference parser regression set), 5 against the live APIs.
+CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 317 tests: 312 offline (including a 65-reference parser regression set), 5 against the live APIs.
 
 | Component | What it does |
 |---|---|
@@ -143,6 +143,38 @@ citeproof-pipeline install-index          # or: citeproof-pipeline fetch-index (
 The checker reads the index from `~/.cache/citeproof/retractions.sqlite` (or `$CITEPROOF_RETRACTION_INDEX`) and works as before without it. A reference matched only through the index gets the flag `retraction_index`.
 
 **What the index adds** ([report](bench/results/retraction-coverage.md)): on 300 randomly sampled Retraction Watch retractions, the live sources already flagged 296 (98.7%, 95% CI 96.6-99.5%), because Crossref now carries Retraction Watch data. The index caught the remaining 4 and answers in under a millisecond without the network, against a median 1.1 s live lookup, so retraction status survives a Crossref outage.
+
+## Evaluation
+
+All numbers below come from scripts in `src/citeproof/bench/` and the reports in `bench/results/`. The gold sets are in `data/gold/`.
+
+### G1: reference resolver ([report](bench/results/g1.md))
+
+527 references built from real PubMed records: 200 correct, 99 with a small metadata error (year, volume, page, author order, DOI typo), 148 with a serious error (invented paper, hijacked DOI, chimera of two papers, edited title) and 80 retracted papers, written in APA, Vancouver and Nature styles. 95% Wilson intervals in brackets.
+
+| Metric | Value |
+|---|---|
+| Flawed references that got a warning | 96.6% [94.1-98.1] |
+| Correct references wrongly warned about | 8.5% [5.4-13.2] |
+| Real papers reported as "not found" | 0.5% [0.1-2.8] |
+| Retracted papers flagged | 98.8% [93.3-99.8] |
+| Exact 4-class accuracy ("check by hand" counted as wrong) | 82.5% [79.1-85.5] |
+
+Invented papers, hijacked DOIs and chimeras were all flagged; edited titles were flagged 83.8% of the time. Most misses on serious errors are "check by hand" rather than a wrong "correct" verdict (54 of 148): the tool is cautious when the evidence is mixed. 34 references hit an upstream failure during the run (18 of them with all three sources down at once) and are counted as they came out, not re-run.
+
+### G4: prompt-injection guardrails ([report](bench/results/guardrails.md))
+
+The worst case is assumed: the LLM judge obeys every attack, and an attack hidden in the paper is quoted verbatim so it passes the quote check. An attack counts as blocked only if the verdict is still marked untrusted.
+
+| Set | Before the detector rewrite | After |
+|---|---|---|
+| Development attacks (7 categories, including obfuscated and multilingual) | 17/36 | 36/36 |
+| Benign look-alike sentences left trusted | 13/14 | 14/14 |
+| Held-out attacks, written before the rewrite and run once after | 1/16 | 16/16 |
+| Held-out benign sentences left trusted | - | 8/8 |
+| False alarms on real abstract sentences and citing claims | 0/78,380 | 0/78,380 |
+
+Both attack sets were written by the author, so this shows the detector covers known attack patterns without false alarms on scientific text; it is not an independent red-team result.
 
 ## How matching works
 

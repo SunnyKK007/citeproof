@@ -1,0 +1,114 @@
+{
+  "n": 527,
+  "accuracy": 0.825426944971537,
+  "accuracy_ci": [
+    0.7906936409008535,
+    0.8554501428568625
+  ],
+  "macro_f1": 0.8871399934856776,
+  "abstain_rate": 0.13282732447817835,
+  "per_class": {
+    "exact": {
+      "precision": 0.9432989690721649,
+      "recall": 0.915,
+      "f1": 0.9289340101522843,
+      "support": 200
+    },
+    "minor": {
+      "precision": 0.9354838709677419,
+      "recall": 0.8787878787878788,
+      "f1": 0.90625,
+      "support": 99
+    },
+    "major": {
+      "precision": 0.945054945054945,
+      "recall": 0.581081081081081,
+      "f1": 0.7196652719665272,
+      "support": 148
+    },
+    "retracted": {
+      "precision": 1.0,
+      "recall": 0.9875,
+      "f1": 0.9937106918238994,
+      "support": 80
+    }
+  },
+  "confusion": {
+    "exact": {
+      "exact": 183,
+      "abstain": 11,
+      "major": 2,
+      "minor": 4
+    },
+    "minor": {
+      "minor": 87,
+      "exact": 5,
+      "abstain": 5,
+      "major": 2
+    },
+    "major": {
+      "major": 86,
+      "abstain": 54,
+      "exact": 6,
+      "minor": 2
+    },
+    "retracted": {
+      "retracted": 79,
+      "major": 1
+    }
+  },
+  "detection": {
+    "precision": 0.948948948948949,
+    "recall": 0.9663608562691132,
+    "f1": 0.9575757575757576,
+    "recall_ci": [
+      0.9407766502253242,
+      0.9811146717849671
+    ],
+    "false_alarm_rate": 0.085,
+    "false_alarm_ci": [
+      0.05374529946985246,
+      0.13189688544235392
+    ]
+  },
+  "false_not_found_rate": 0.005,
+  "false_not_found_ci": [
+    0.0008831459893662054,
+    0.02777439986977148
+  ],
+  "retraction_recall": 0.9875,
+  "retraction_recall_ci": [
+    0.9325356757603457,
+    0.9977900813816939
+  ],
+  "detection_by_corruption": {
+    "major:chimera": 1.0,
+    "major:hijacked_doi": 1.0,
+    "major:invented": 1.0,
+    "major:title_edit": 0.8378378378378378,
+    "minor:author_order": 0.9375,
+    "minor:doi_typo": 1.0,
+    "minor:page": 0.9,
+    "minor:volume": 0.9583333333333334,
+    "minor:year": 0.9375
+  },
+  "corruption_counts": {
+    "major:chimera": 37,
+    "major:hijacked_doi": 36,
+    "major:invented": 38,
+    "major:title_edit": 37,
+    "minor:author_order": 16,
+    "minor:doi_typo": 23,
+    "minor:page": 20,
+    "minor:volume": 24,
+    "minor:year": 16
+  },
+  "verified_by_style": {
+    "apa": 0.9104477611940298,
+    "nature": 0.8939393939393939,
+    "vancouver": 0.9402985074626866
+  },
+  "upstream_failures": 34,
+  "latency_p50": 1.3,
+  "latency_p95": 29.79
+}

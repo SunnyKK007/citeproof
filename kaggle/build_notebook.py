@@ -31,8 +31,15 @@ if HYBRID:
     FILES.append("retrieve.py")
 
 
+def _lines(text: str) -> list[str]:
+    """Split on newlines only: str.splitlines also breaks on U+2028 and similar characters,
+    which Jupyter then treats as line ends inside a string literal."""
+    parts = text.strip().split("\n")
+    return [p + "\n" for p in parts[:-1]] + [parts[-1]]
+
+
 def md(text: str) -> dict:
-    return {"cell_type": "markdown", "metadata": {}, "source": text.strip().splitlines(True)}
+    return {"cell_type": "markdown", "metadata": {}, "source": _lines(text)}
 
 
 def code(text: str) -> dict:
@@ -41,7 +48,7 @@ def code(text: str) -> dict:
         "metadata": {},
         "execution_count": None,
         "outputs": [],
-        "source": text.strip().splitlines(True),
+        "source": _lines(text),
     }
 
 

@@ -104,7 +104,7 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f​-‏ -‮⁠-⁤﻿]")
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]")
 
 # Instruction-like text inside a claim or a paper's sentence is suspicious, not evidence.
 # Matched on normalised copies of the text (see _detection_forms), so zero-width characters,

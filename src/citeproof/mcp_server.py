@@ -370,9 +370,12 @@ async def check_claim(
         if not ft.open_licence:  # used for scoring, not redistributed
             result["evidence"] = [fulltext.WITHHELD] * len(evidence)
             if reviewer:
-                result["reviewer"] = {
-                    k: v for k, v in reviewer.items() if k not in {"evidence", "quotes", "reason"}
-                }
+                # problems and error messages can quote the text; keep only safe fields
+                keep = ("status", "kind", "label", "trusted", "model")
+                safe = {k: reviewer[k] for k in keep if k in reviewer}
+                if reviewer.get("problems"):
+                    safe["problems"] = [f"{len(reviewer['problems'])} grounding problem(s)"]
+                result["reviewer"] = safe
     return result
 
 

@@ -12,11 +12,14 @@ local lake (data/lake/gold/retractions.sqlite).
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sqlite3
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,8 @@ class RetractionIndex:
     def __init__(self, path: Path):
         self.path = path
         self._db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
+        # connect() does not read the file; fail here, not on the first lookup
+        self._db.execute("SELECT 1 FROM status LIMIT 1").fetchall()
 
     def _get(self, key_type: str, key: str) -> Status | None:
         row = self._db.execute(
@@ -95,6 +100,6 @@ def default_index() -> RetractionIndex | None:
         if p.exists():
             try:
                 return RetractionIndex(p)
-            except sqlite3.Error:
-                return None
+            except sqlite3.Error as e:  # truncated download, wrong file: try the next one
+                log.warning("ignoring unreadable retraction index %s: %s", p, e)
     return None

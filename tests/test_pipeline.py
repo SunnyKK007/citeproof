@@ -188,3 +188,40 @@ def test_no_index_means_no_change() -> None:
 )
 def test_norm_doi(raw: str, want: str | None) -> None:
     assert silver.norm_doi(raw) == want
+
+
+def test_failed_gold_gate_keeps_the_previous_index(lake: Lake) -> None:
+    run(lake, pubmed_files=2, download=False, limits=TINY)
+    before = lake.index_db.read_bytes()
+    strict = quality.Limits(pubmed_min_rows=1, rw_min_rows=1, min_retracted=10**9)
+    with pytest.raises(QualityGateError):
+        run(lake, pubmed_files=2, download=False, limits=strict)
+    assert lake.index_db.read_bytes() == before
+
+
+def test_failed_silver_file_is_removed(lake: Lake) -> None:
+    strict = quality.Limits(pubmed_min_rows=10**9, rw_min_rows=1, min_retracted=1)
+    with pytest.raises(QualityGateError):
+        run(lake, pubmed_files=2, download=False, limits=strict)
+    assert list(lake.silver_pubmed.glob("*.parquet")) == []
+    assert not lake.index_db.exists()
+
+
+def test_update_file_names_are_validated(lake: Lake) -> None:
+    from citeproof.pipeline import bronze
+
+    with pytest.raises(ValueError, match="not a PubMed update file"):
+        bronze.fetch_pubmed(lake, names=["../../etc/x.xml.gz"], client=object())  # type: ignore[arg-type]
+
+
+def test_corrupt_index_is_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from citeproof import retractions
+
+    bad = tmp_path / "retractions.sqlite"
+    bad.write_bytes(b"<html>not a database</html>" * 100)
+    monkeypatch.setattr(retractions, "candidates", lambda: [bad])
+    retractions.default_index.cache_clear()
+    try:
+        assert retractions.default_index() is None
+    finally:
+        retractions.default_index.cache_clear()

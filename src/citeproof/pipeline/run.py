@@ -62,19 +62,25 @@ def run(
                 continue
             out, n, d = silver.pubmed_to_silver(f, lake.silver_pubmed)
             log.info("silver  %s: %d articles, %d deletions", f.name, n, d)
-            _gate(quality.silver_pubmed(out, lim.pubmed_min_rows), checks)
+            try:
+                _gate(quality.silver_pubmed(out, lim.pubmed_min_rows), checks)
+            except QualityGateError:
+                out.unlink(missing_ok=True)
+                (lake.silver_pubmed.parent / "pubmed_deleted" / out.name).unlink(missing_ok=True)
+                raise
             done.add(f.name)
         rw_out, n = silver.rw_to_silver(rw, lake.silver_rw)
         log.info("silver  %s: %d notices", rw.name, n)
         _gate(quality.silver_rw(rw_out, lim.rw_min_rows), checks)
 
-        counts = gold.build(lake)
+        counts = gold.build(lake, export=False)
         log.info("gold    %s", counts)
         con = gold.connect(lake)
         try:
             _gate(quality.gold(con, lim.min_retracted), checks)
         finally:
             con.close()
+        gold.publish_index(lake, counts)  # only after every gate has passed
         record.update(status="ok", counts=counts)
         m["silver"] = sorted(done)
         return record

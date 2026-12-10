@@ -20,6 +20,7 @@ from .lake import Lake, md5, now, sha256
 PUBMED_UPDATES = "https://ftp.ncbi.nlm.nih.gov/pubmed/updatefiles/"
 RW_CSV = "https://gitlab.com/crossref/retraction-watch-data/-/raw/main/retraction_watch.csv"
 _FILE_RE = re.compile(r'href="(pubmed\d+n(\d+)\.xml\.gz)"')
+_UPDATE_NAME = re.compile(r"pubmed\d+n\d+\.xml\.gz")
 _MD5_RE = re.compile(r"=\s*([0-9a-f]{32})")
 
 
@@ -70,6 +71,9 @@ def fetch_pubmed(
     m = lake.manifest()
     try:
         wanted = names or list_update_files(c)[-n_latest:]
+        bad = [n for n in wanted if not _UPDATE_NAME.fullmatch(n)]
+        if bad:
+            raise ValueError(f"not a PubMed update file name: {bad[0]!r}")
         out = []
         for name in wanted:
             dest = lake.bronze_pubmed / name

@@ -25,10 +25,31 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -e ".[pipeline]"
+      # Keep silver between runs so the index accumulates every update file processed so
+      # far, not only the newest few. Bronze (raw downloads) is not kept.
+      - name: Restore lake
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/lake/silver
+            data/lake/manifest.json
+          key: lake-silver-${{ github.run_id }}
+          restore-keys: lake-silver-
       - name: Build lake
         env:
           CITEPROOF_MAILTO: ${{ secrets.CITEPROOF_MAILTO }}
-        run: citeproof-pipeline run --pubmed-files "${{ inputs.pubmed_files || '3' }}"
+          PUBMED_FILES: ${{ inputs.pubmed_files || '3' }}
+        run: |
+          case "$PUBMED_FILES" in ''|*[!0-9]*) echo "pubmed_files must be a number"; exit 1;; esac
+          citeproof-pipeline run --pubmed-files "$PUBMED_FILES"
+      - name: Save lake
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/lake/silver
+            data/lake/manifest.json
+          key: lake-silver-${{ github.run_id }}
       - name: Summary
         if: always()
         run: |

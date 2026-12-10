@@ -87,6 +87,13 @@ def test_licence_classification(licence: str, code: str | None) -> None:
     assert ft.open_licence is (code is not None)
 
 
+def test_figure_licence_does_not_open_the_article() -> None:
+    xml = JATS.format(licence=CLOSED).replace(
+        "<body>", "<body><fig><permissions>" + CC_BY + "</permissions></fig>", 1
+    )
+    assert fulltext.parse(xml, "PMC1").licence is None
+
+
 def test_malformed_xml_is_a_value_error() -> None:
     with pytest.raises(ValueError, match="malformed"):
         fulltext.parse("<article><body>", "PMC1")
@@ -187,6 +194,42 @@ async def test_full_text_closed_licence_is_withheld(full_text_stubs: dict[str, A
     assert out["full_text"]["licence"] is None
     assert set(out["evidence"]) == {fulltext.WITHHELD}
     assert out["evidence_sections"]  # location is still given
+
+
+async def test_withheld_text_does_not_leak_through_reviewer(
+    full_text_stubs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    full_text_stubs["licence"] = CLOSED
+    secret = "Bleeding was more common with aspirin"
+
+    async def review(claim: str, evidence: list[str]) -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "label": "SUPPORTS",
+            "trusted": False,
+            "problems": [f"quote not found in sentence 1: '{secret}'"],
+            "evidence": evidence,
+            "quotes": [secret],
+            "reason": secret,
+            "model": "m",
+        }
+
+    class Unsure(_Verifier):
+        def predict(self, claims: list[str], evidence: list[list[str]]) -> list[Any]:
+            from citeproof.claims.model import Prediction
+
+            p = {"SUPPORTS": 0.2, "MISREPRESENTS": 0.6, "UNRELATED": 0.2}
+            return [Prediction("MISREPRESENTS", p)]
+
+    async def verifier() -> Unsure:
+        return Unsure()
+
+    monkeypatch.setattr(ms, "_review", review)
+    monkeypatch.setattr(ms, "_verifier", verifier)
+    r = await _claim(pmid="123456", source="full_text")
+    out = r.structured_content
+    assert out["reviewer"]["label"] == "SUPPORTS"
+    assert secret not in str(out) and "Bleeding" not in str(out)
 
 
 async def test_full_text_falls_back_to_abstract(full_text_stubs: dict[str, Any]) -> None:

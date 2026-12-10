@@ -128,6 +128,13 @@ def markdown(s: dict[str, Any]) -> str:
 
     lo, hi = s["live_ci95"]
     lo2, hi2 = s["with_index_ci95"]
+    n = s["n_pmid_only"]
+    pmid_line = (
+        f"{n} sampled retractions have a PMID but no DOI; PubMed flagged "
+        f"{pct(s['live_rate_pmid_only'])} of them."
+        if n
+        else "Every sampled retraction has a DOI, so PubMed-only coverage is not measured here."
+    )
     return f"""# Retraction coverage: live sources vs the offline index
 
 Random sample of {s["n_sampled"]} retractions from the Retraction Watch snapshot
@@ -141,7 +148,7 @@ does: Crossref by DOI, PubMed by PMID. {s["n_answered"]} lookups completed.
 
 - Retractions only the index caught: {s["only_index"]}.
 - Crossref flagged {pct(s["crossref_rate_on_doi"])} of the {s["n_with_doi"]} sampled retractions that have a DOI.
-- {s["n_pmid_only"]} sampled retractions have a PMID but no DOI; PubMed flagged {pct(s["live_rate_pmid_only"])} of them.
+- {pmid_line}
 - Median live lookup {s["live_median_ms"]} ms (with the HTTP cache cold or warm as found);
   index lookup {s["index_lookup_us"]} microseconds, with no network.
 

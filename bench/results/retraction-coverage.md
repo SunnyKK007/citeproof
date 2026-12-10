@@ -11,7 +11,7 @@ does: Crossref by DOI, PubMed by PMID. 300 lookups completed.
 
 - Retractions only the index caught: 4.
 - Crossref flagged 97.7% of the 300 sampled retractions that have a DOI.
-- 0 sampled retractions have a PMID but no DOI; PubMed flagged 0.0% of them.
+- Every sampled retraction has a DOI, so PubMed-only coverage is not measured here.
 - Median live lookup 1115 ms (with the HTTP cache cold or warm as found);
   index lookup 634.6 microseconds, with no network.
 

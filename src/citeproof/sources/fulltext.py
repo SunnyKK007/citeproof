@@ -93,7 +93,13 @@ def classify_licence(text: str) -> str | None:
 
 
 def _licence(root: ET.Element) -> str | None:
-    for el in root.iter():
+    """Licence of the article itself. Only front/article-meta/permissions counts: figures
+    and tables carry their own licences ("reproduced under CC BY"), which say nothing about
+    the article text."""
+    perms = root.find("front/article-meta/permissions")
+    if perms is None:
+        return None
+    for el in perms.iter():
         name = _ln(el.tag)
         if name not in {"license", "license_ref"}:
             continue

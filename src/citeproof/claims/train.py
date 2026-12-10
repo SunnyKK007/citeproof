@@ -137,7 +137,7 @@ def main() -> None:
     sched = get_linear_schedule_with_warmup(opt, int(0.1 * steps), steps)
 
     amp = dev.type == "cuda"  # mixed precision roughly halves T4 training time
-    scaler = torch.amp.GradScaler("cuda", enabled=amp)  # type: ignore[attr-defined]
+    scaler = torch.amp.GradScaler("cuda", enabled=amp)  # type: ignore[attr-defined,unused-ignore]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     best, history = -1.0, []

@@ -46,6 +46,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/citeproof/bench/evaluate.py" = ["E501"]  # markdown table rows
+"kaggle/build_notebook.py" = ["E501"]  # shell commands inside notebook cell strings
 
 [[tool.mypy.overrides]]
 module = ["citeproof.claims.*"]

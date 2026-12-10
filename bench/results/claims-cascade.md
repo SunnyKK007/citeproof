@@ -23,4 +23,18 @@ Judge: openai/gpt-oss-120b, prompt 24b24a09ff0e. Guardrails fixed before any cal
 
 Chosen tau = 0.50 (highest guarded dev macro-F1; ties -> fewer calls).
 
-Judged on the dev split.
+## Citation-Integrity test (held out)
+
+| tau | sent to LLM | small macro-F1 | cascade, no guardrails | cascade, guarded | guarded micro-F1 | abstain on disagreement: coverage / macro-F1 |
+|---|---|---|---|---|---|---|
+| 0.50 | 40% | 0.488 | 0.494 | 0.493 | 0.591 | 73% / 0.525 |
+
+| Metric (routed claims the judge answered) | Value |
+|---|---|
+| Judge errors (no usable reply) | 0 of 241 |
+| Ungrounded verdicts (a quote not found in its sentence) | 10/241 = 4% (95% CI 2%-7%) |
+| Untrusted verdicts (any guardrail tripped) | 10/241 = 4% (95% CI 2%-7%) |
+| Inputs flagged for instruction-like text | 0 |
+| False SUPPORTS, small model | 16/95 = 17% (95% CI 11%-26%) |
+| False SUPPORTS, LLM judge | 19/95 = 20% (95% CI 13%-29%) |
+| Evidence attribution vs gold sentences: precision / recall | 0.54 / 0.49 (n=140) |

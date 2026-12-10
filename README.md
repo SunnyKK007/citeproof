@@ -269,7 +269,7 @@ The model does not transfer to HealthVer: it labels 89% of HealthVer claims UNRE
 
 ### Cost per claim ([report](bench/results/claims-cost.md))
 
-On Citation-Integrity dev the cascade sends 130 of 316 claims (41.1%) to the LLM judge. A routed claim uses 1,367 tokens on average (1,107 prompt, 260 completion, reasoning included), which is $0.00055 at Groq's list price for gpt-oss-120b read on 2026-12-10, or $0.23 per 1,000 claims across all claims. The small verifier takes roughly 0.2 to 0.4 seconds per claim on an M1 CPU. The cascade has only been scored on dev: its test-split run (`claims-cascade.json`, `"test": null`) is still to do.
+On Citation-Integrity dev the cascade sends 130 of 316 claims (41.1%) to the LLM judge. A routed claim uses 1,367 tokens on average (1,107 prompt, 260 completion, reasoning included), which is $0.00055 at Groq's list price for gpt-oss-120b read on 2026-12-10, or $0.23 per 1,000 claims across all claims. The small verifier takes roughly 0.2 to 0.4 seconds per claim on an M1 CPU. On the held-out Citation-Integrity test split, at the tau chosen on dev, the cascade routes 241 of 606 claims (39.8%) and uses 316,603 judge tokens (1,314 per routed claim). Guarded cascade macro-F1 is 0.493 against 0.488 for the verifier alone, a difference too small to call an improvement without a significance test. Keeping only claims where verifier and judge agree gives 0.525 macro-F1 on 73% of claims ([report](bench/results/claims-cascade.md)).
 
 ### Next verifier (prepared, not yet trained)
 

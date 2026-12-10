@@ -163,9 +163,9 @@ On HealthVer the model predicts UNRELATED for 1,614 of 1,823 claims, including 5
 - The test difference between the hybrid-trained and BM25 models is -0.015 macro-F1 (paired bootstrap 95% CI -0.053 to +0.024, `claims-retrieval.md`): not significant.
 - With gold evidence supplied, test macro-F1 stays at 0.487 (`results.json`, `citint_test_oracle`). The bottleneck is classifying MISREPRESENTS, not retrieval.
 
-### Stage 2: cascade on Citation-Integrity dev (`bench/results/claims-cascade.md`)
+### Stage 2: cascade on Citation-Integrity dev and test (`bench/results/claims-cascade.md`)
 
-A claim is routed to the judge if the verifier predicts MISREPRESENTS or its calibrated top probability is below tau. Tau was chosen on dev; **the cascade has not been run on the test split** (`claims-cascade.json`, `"test": null`). All numbers in this table are on the dev split that also selected tau and the verifier's epoch, so they are optimistic.
+A claim is routed to the judge if the verifier predicts MISREPRESENTS or its calibrated top probability is below tau. Tau was chosen on dev and then applied once to the held-out test split. The dev numbers below come from the split that also selected tau and the verifier's epoch, so they are optimistic; the test numbers follow them.
 
 | tau | Sent to LLM | Verifier alone macro-F1 | Cascade, no guardrails | Cascade, guarded | Abstain on disagreement: coverage / macro-F1 |
 |---|---|---|---|---|---|
@@ -190,9 +190,28 @@ At the chosen tau 0.50 (`claims-cascade.md`, `claims-cascade.json`):
 
 What this shows:
 
-- **Letting the judge replace the verifier's label makes macro-F1 worse** at every tau (0.524 guarded vs 0.546 alone at tau 0.50).
+- **On dev, letting the judge replace the verifier's label makes macro-F1 worse** at every tau (0.524 guarded vs 0.546 alone at tau 0.50).
 - The judge is more lenient than the verifier: more false SUPPORTS.
 - Its value is as a reviewer: keeping only the claims where both agree (or that were never routed) gives 0.563 macro-F1 on 75% of dev claims, with the rest sent for human review.
+Held-out test split, tau 0.50 (`claims-cascade.md`, `claims-cascade.json`, judge replies cached in `claims-citint-test-judge.jsonl`):
+
+| Metric | Value |
+|---|---|
+| Routed claims | 241 of 606 (40%) |
+| LLM tokens used | 316,603 |
+| Verifier alone macro-F1 | 0.488 |
+| Cascade macro-F1, no guardrails / guarded | 0.494 / 0.493 |
+| Guarded micro-F1 | 0.591 |
+| Abstain on disagreement: coverage / macro-F1 | 73% / 0.525 |
+| Judge errors (no usable reply) | 0 of 241 |
+| Ungrounded verdicts | 10/241 = 4% (95% CI 2%-7%) |
+| Inputs flagged for instruction-like text | 0 |
+| False SUPPORTS on non-supporting routed claims, verifier | 16/95 = 17% (95% CI 11%-26%) |
+| False SUPPORTS on non-supporting routed claims, LLM judge | 19/95 = 20% (95% CI 13%-29%) |
+| Judge evidence attribution vs gold sentences, precision / recall | 0.54 / 0.49 (n = 140) |
+
+On test, letting the judge replace the verifier's label changes macro-F1 by +0.005, which is within noise (no significance test was run). The pattern from dev holds: the judge is at least as lenient as the verifier, and the gain comes from abstaining when the two disagree (0.525 on 73% of test claims).
+
 - The shuffle and injection probes in `cascade.py` (`probe --kind shuffle|inject`) have no results in `bench/results/`; they have not been reported.
 
 ## Calibration
@@ -260,8 +279,8 @@ Both attack sets were written by the project author. This shows coverage of know
 - **Full-text mode is unbenchmarked.**
 - **Small and narrow training set**: 3,060 examples (`results.json`), English only, from two sources. Citation-Integrity's split is 70 / 10 / 20 reference articles for train / dev / test (upstream README in `data/raw/citint`), so the test set covers few distinct source papers.
 - **Single claim, single source, text only.** No tables, figures, supplements or multi-paper citations.
-- **The LLM judge is more lenient than the verifier**: 28% vs 18% false SUPPORTS on routed dev claims (`claims-cascade.md`). Its output is advisory.
-- **Cascade results are dev-only**: tau was chosen on the same split, and the test split has not been judged.
+- **The LLM judge is more lenient than the verifier**: 28% vs 18% false SUPPORTS on routed dev claims and 20% vs 17% on routed test claims (`claims-cascade.md`). Its output is advisory.
+- **The cascade barely moves test macro-F1** (0.493 vs 0.488 for the verifier alone); its benefit is selective abstention, not better labels.
 - **No human-labelled evaluation of real CiteProof usage yet.** The project's own gold sets (G1, G4) were written by the author; a human-labelled set (G3) has not been built. All claim-verifier numbers come from public research datasets, not from claims made by CiteProof users or by chat assistants.
 - **Possible domain and publication biases**: training text is English-language biomedical literature (SciFact abstracts, Citation-Integrity articles). Performance on other languages, regions' journals, preprints or clinical guidelines has not been measured.
 

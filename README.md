@@ -314,6 +314,7 @@ python -m citeproof.bench.guardrails              # G4 prompt-injection suite
 python -m citeproof.bench.inputs                  # G4 input-handling suite
 python -m citeproof.claims.external               # G2: SciFact dev and HealthVer test
 python -m citeproof.bench.chatbots --help         # chatbot citation benchmark
+open bench/annotate.html                          # label the benchmark verification sample in a browser
 ```
 
 ## Data and attribution

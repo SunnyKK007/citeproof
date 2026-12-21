@@ -137,6 +137,12 @@ The `report` command writes `bench/results/chatbots.md` and `.json`:
 .venv/bin/python -m citeproof.bench.chatbots kappa bench/results/chatbots/sample.csv
 ```
 
+To label the sample, open `bench/annotate.html` in a browser (no server needed) and load
+`sample.csv`. It shows one reference at a time with search links to PubMed, Crossref,
+Europe PMC, Google Scholar and Retraction Watch, keeps progress in the browser, and exports
+`sample-labelled.csv` with the same columns for the `kappa` command. It never shows the
+model or CiteProof's verdict.
+
 - Sampling: strata are (model, CiteProof verdict); up to `--per-stratum` references are drawn
   from each with a seeded RNG. Rare verdicts are oversampled; `sample-key.csv` keeps each
   stratum's size and sample count so rates can be reweighted.
@@ -243,6 +249,34 @@ For each of OpenAI, Anthropic, Google (Gemini API), Perplexity and Groq:
       in a way that matters for the account used (for example zero-retention options)?
 - [ ] Is the account used a personal or organisational account, and do the organisation's
       own policies allow publishing?
+
+### Groq: checked 2026-12-21
+
+Pages read: Groq Services Agreement and legal index (last modified 22 June 2026,
+<https://console.groq.com/docs/legal/services-agreement>), Acceptable Use Policy (effective
+15 October 2025, <https://console.groq.com/docs/legal/ai-policy>), the model list
+(<https://console.groq.com/docs/models>), and the Hugging Face model cards for
+`openai/gpt-oss-120b` and `Qwen/Qwen3.8-27B`.
+
+- No clause found that prohibits benchmarking or publishing results that name Groq and the
+  model. The website terms of use say API use is governed by the Services Agreement, not by them.
+- The Services Agreement treats outputs as customer data, and the customer is responsible
+  for their use. It asks customers to "use discretion before relying on, publishing" output.
+  The ownership clause (section 8.1) was only read in summary and should be read in full
+  before raw answers are released.
+- Outputs must not have provenance or watermark information removed; answers are stored
+  as returned.
+- The Acceptable Use Policy forbids use beyond published rate limits or across several
+  accounts. Collection uses one account, one request at a time, and backs off on HTTP 429.
+- `gpt-oss-120b`, `gpt-oss-20b` and Qwen3.8-27B are released under Apache-2.0. The model
+  cards add no conditions on publishing outputs; the licence files themselves were not
+  re-read. The gpt-oss card says its full reasoning trace is not meant for end users, so
+  only the final answer text is checked and published.
+- `qwen/qwen3.8-27b` is a Groq preview model ("intended for evaluation purposes only"), so
+  its exact id and the collection date are recorded with the results.
+
+Not checked: OpenAI, Anthropic, Google (Gemini API) and Perplexity terms, because no
+results from those providers have been collected.
 
 Also before publishing:
 

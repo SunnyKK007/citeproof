@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CiteProof - reference labelling</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dd; --acc:#2f5bd3; --good:#1f7a4d; --warn:#a86400; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --card:#1e1e1c; --ink:#ecebe6; --mute:#9a998f; --line:#33322e; --acc:#7c9cff; --good:#5cc48d; --warn:#e0a24a; --bad:#f07a70; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; background:var(--card); border-bottom:1px solid var(--line); padding:12px 20px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; z-index:2; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  main { max-width:860px; margin:24px auto; padding:0 20px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; flex:1; min-width:120px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--acc); width:0; }
+  button, label.btn { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:8px; padding:7px 12px; cursor:pointer; }
+  button:hover, label.btn:hover { border-color:var(--acc); }
+  button.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px 22px; }
+  .ref { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:14px; white-space:pre-wrap; word-break:break-word; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:8px 0 14px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+  .row > span.k { width:150px; color:var(--mute); font-size:13px; }
+  .links a { color:var(--acc); margin-right:14px; font-size:14px; }
+  textarea { width:100%; font:inherit; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:var(--bg); color:var(--ink); min-height:56px; }
+  .muted { color:var(--mute); font-size:13px; }
+  .help { margin-top:22px; }
+  .help dt { font-weight:600; margin-top:8px; }
+  .help dd { margin:2px 0 0 0; color:var(--mute); font-size:14px; }
+  kbd { border:1px solid var(--line); border-radius:4px; padding:0 5px; font-size:12px; }
+  .empty { text-align:center; padding:60px 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Reference labelling</h1>
+  <label class="btn">Open sample.csv<input id="file" type="file" accept=".csv" hidden></label>
+  <span id="count" class="muted">No file loaded</span>
+  <div class="bar"><i id="prog"></i></div>
+  <button id="prev" disabled>Previous</button>
+  <button id="next" disabled>Next</button>
+  <button id="skip" disabled>Next unlabelled</button>
+  <button id="export" disabled>Export labelled CSV</button>
+</header>
+<main>
+  <div id="view" class="card empty">
+    <p>Open <code>bench/results/chatbots-groq/sample.csv</code> (or another <code>sample.csv</code> from <code>chatbots sample</code>).</p>
+    <p class="muted">The sheet is blind: it shows only the reference text, not the model or CiteProof's verdict. Do not open <code>sample-key.csv</code> while labelling. Progress is saved in this browser.</p>
+  </div>
+  <dl class="help card">
+    <dt>verified</dt><dd>A real paper matches the title, first author, year and journal, and any DOI or PMID points to it.</dd>
+    <dt>wrong_metadata</dt><dd>The paper exists, but some details are wrong (year, journal, authors, DOI or PMID points elsewhere).</dd>
+    <dt>not_found</dt><dd>After searching PubMed, Crossref and Google Scholar, no such paper exists. This is the fabricated label.</dd>
+    <dt>retracted</dt><dd>The paper exists and has been retracted.</dd>
+    <dt>unsure</dt><dd>You cannot decide; the row is left out of the agreement score.</dd>
+    <dt>Not a reference</dt><dd>The text is not a citation at all (a heading, a URL alone, a sentence). Also left out.</dd>
+    <dt>Keys</dt><dd><kbd>1</kbd>-<kbd>5</kbd> pick a label in the order above, <kbd>0</kbd> marks not a reference, <kbd>J</kbd>/<kbd>K</kbd> next and previous.</dd>
+  </dl>
+</main>
+<script>
+const LABELS = ["verified", "wrong_metadata", "not_found", "retracted", "unsure"];
+const COLS = ["sample_id", "reference", "human_is_reference", "human_label", "human_notes"];
+let rows = [], i = 0, store = "";
+const $ = id => document.getElementById(id);
+
+function parseCSV(text) {
+  const out = []; let row = [], f = "", q = false;
+  for (let k = 0; k < text.length; k++) {
+    const c = text[k];
+    if (q) { if (c === '"') { if (text[k + 1] === '"') { f += '"'; k++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[k + 1] === "\n") k++; row.push(f); out.push(row); row = []; f = ""; }
+    else f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); out.push(row); }
+  const head = out.shift() || [];
+  return out.filter(r => r.length > 1 || r[0]).map(r => Object.fromEntries(head.map((h, n) => [h, r[n] ?? ""])));
+}
+const esc = s => '"' + String(s ?? "").replace(/"/g, '""') + '"';
+const html = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const done = r => r.human_is_reference === "no" || !!r.human_label;
+const save = () => localStorage.setItem(store, JSON.stringify(rows.map(r => [r.sample_id, r.human_is_reference, r.human_label, r.human_notes])));
+
+function render() {
+  if (!rows.length) return;
+  const r = rows[i], n = rows.filter(done).length;
+  $("count").textContent = `${i + 1} of ${rows.length} - ${n} labelled`;
+  $("prog").style.width = (100 * n / rows.length) + "%";
+  $("prev").disabled = i === 0; $("next").disabled = i === rows.length - 1;
+  const q = encodeURIComponent(r.reference.slice(0, 300));
+  $("view").className = "card";
+  $("view").innerHTML = `
+    <div class="muted">${html(r.sample_id)}</div>
+    <div class="ref">${html(r.reference)}</div>
+    <div class="links">
+      <a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/?term=${q}">PubMed</a>
+      <a target="_blank" rel="noopener" href="https://search.crossref.org/search/works?q=${q}&from_ui=yes">Crossref</a>
+      <a target="_blank" rel="noopener" href="https://europepmc.org/search?query=${q}">Europe PMC</a>
+      <a target="_blank" rel="noopener" href="https://scholar.google.com/scholar?q=${q}">Google Scholar</a>
+      <a target="_blank" rel="noopener" href="https://retractionwatch.com/?s=${q}">Retraction Watch</a>
+    </div>
+    <div class="row"><span class="k">Is it a reference?</span>
+      <button data-ref="yes" class="${r.human_is_reference === "yes" ? "on" : ""}">Yes</button>
+      <button data-ref="no" class="${r.human_is_reference === "no" ? "on" : ""}">Not a reference</button></div>
+    <div class="row"><span class="k">Label</span>
+      ${LABELS.map(l => `<button data-label="${l}" class="${r.human_label === l ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="row" style="display:block"><span class="k">Notes (optional)</span>
+      <textarea id="notes" placeholder="What you found, e.g. the real DOI">${html(r.human_notes || "")}</textarea></div>`;
+  $("view").querySelectorAll("[data-ref]").forEach(b => b.onclick = () => setRef(b.dataset.ref));
+  $("view").querySelectorAll("[data-label]").forEach(b => b.onclick = () => setLabel(b.dataset.label));
+  $("notes").oninput = e => { r.human_notes = e.target.value; save(); };
+}
+function setRef(v) { const r = rows[i]; r.human_is_reference = v; if (v === "no") r.human_label = ""; save(); if (v === "no") go(1); else render(); }
+function setLabel(l) { const r = rows[i]; r.human_label = l; r.human_is_reference = "yes"; save(); go(1); }
+function go(d) { i = Math.max(0, Math.min(rows.length - 1, i + d)); render(); }
+
+$("file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  rows = parseCSV(await f.text());
+  if (!rows.length || !("reference" in rows[0])) { alert("This does not look like a sample.csv from 'chatbots sample'."); rows = []; return; }
+  store = "citeproof-annot:" + f.name + ":" + rows.length + ":" + rows[0].sample_id;
+  const old = JSON.parse(localStorage.getItem(store) || "[]");
+  const byId = Object.fromEntries(old.map(o => [o[0], o]));
+  rows.forEach(r => { const o = byId[r.sample_id]; if (o) [, r.human_is_reference, r.human_label, r.human_notes] = o; });
+  i = Math.max(0, rows.findIndex(r => !done(r)));
+  ["skip", "export"].forEach(id => $(id).disabled = false);
+  render();
+};
+$("prev").onclick = () => go(-1);
+$("next").onclick = () => go(1);
+$("skip").onclick = () => { const k = rows.findIndex((r, n) => n > i && !done(r)); const j = k >= 0 ? k : rows.findIndex(r => !done(r)); if (j >= 0) { i = j; render(); } };
+$("export").onclick = () => {
+  const csv = [COLS.join(","), ...rows.map(r => COLS.map(c => esc(r[c])).join(","))].join("\n") + "\n";
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "sample-labelled.csv" });
+  a.click();
+};
+document.addEventListener("keydown", e => {
+  if (!rows.length || e.target.tagName === "TEXTAREA") return;
+  if (e.key >= "1" && e.key <= "5") setLabel(LABELS[+e.key - 1]);
+  else if (e.key === "0") setRef("no");
+  else if (e.key === "j") go(1);
+  else if (e.key === "k") go(-1);
+});
+</script>
+</body>
+</html>

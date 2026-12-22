@@ -1,5 +1,7 @@
 # CiteProof
 
+[![PyPI](https://img.shields.io/pypi/v/citeproof-bio)](https://pypi.org/project/citeproof-bio/) [![CI](https://github.com/SunnyKK007/citeproof/actions/workflows/ci.yml/badge.svg)](https://github.com/SunnyKK007/citeproof/actions/workflows/ci.yml) [![Pipeline](https://github.com/SunnyKK007/citeproof/actions/workflows/pipeline.yml/badge.svg)](https://github.com/SunnyKK007/citeproof/actions/workflows/pipeline.yml)
+
 Check biomedical citations before a reviewer does. Paste a reference list and CiteProof tells you, for each reference:
 
 - **Does the paper exist?** It searches PubMed, Crossref and Europe PMC.

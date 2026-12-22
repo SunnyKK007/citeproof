@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "citeproof"
+name = "citeproof-bio"
 version = "0.1.0"
 description = "Check biomedical citations: does the paper exist, are the details right, and has it been retracted or corrected."
 readme = "README.md"

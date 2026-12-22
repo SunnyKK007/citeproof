@@ -1,7 +1,7 @@
 name: release
 # Publish to PyPI when a version tag (v0.2.0, ...) is pushed. Uses PyPI trusted publishing:
 # no token is stored in GitHub. One-time setup on pypi.org: add a pending publisher for
-# project "citeproof", owner SunnyKK007, repository citeproof, workflow release.yml,
+# project "citeproof-bio", owner SunnyKK007, repository citeproof, workflow release.yml,
 # environment pypi.
 on:
   push:

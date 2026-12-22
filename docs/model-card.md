@@ -304,7 +304,7 @@ Both attack sets were written by the project author. This shows coverage of know
 python -m citeproof.claims.train --out models/claim-verifier --epochs 3 --retrieval bm25
 ```
 
-Training needs the raw datasets in `data/raw/` (see [data-card.md](data-card.md)) and `torch`, `transformers` and `scikit-learn`. `model.py` tells users to install a `citeproof[ml]` extra, which does not exist; the working tree's `pyproject.toml` has a `claims` extra (`torch`, `transformers`, `huggingface_hub`), which does not include `scikit-learn`.
+Training needs the raw datasets in `data/raw/` (see [data-card.md](data-card.md)) and `torch`, `transformers` and `scikit-learn`. Installing the `claims` extra (`pip install "citeproof-bio[claims]"`) brings `torch`, `transformers` and `huggingface_hub`; training also needs `scikit-learn`, which is not in any extra.
 
 ### Through the MCP server
 

@@ -154,11 +154,13 @@ On start the container downloads the verifier from the Hugging Face Hub if `CITE
 ## Install from PyPI
 
 ```bash
-pip install citeproof                              # CLI and resolver
-pip install "citeproof[api]"                       # REST API and web app
-pip install "citeproof[claims]"                    # claim verifier (torch, transformers)
-uvx --from "citeproof[mcp]" citeproof-mcp          # MCP server without installing anything
+pip install citeproof-bio                          # CLI and resolver
+pip install "citeproof-bio[api]"                   # REST API and web app
+pip install "citeproof-bio[claims]"                # claim verifier (torch, transformers)
+uvx --from "citeproof-bio[mcp]" citeproof-mcp      # MCP server without installing anything
 ```
+
+The package is published as `citeproof-bio` because the name `citeproof` on PyPI belongs to an unrelated project. The import name and the commands stay `citeproof` (`import citeproof`, `citeproof`, `citeproof-mcp`, `citeproof-pipeline`), so do not install both packages in one environment.
 
 Releases are built and published by [`.github/workflows/release.yml`](.github/workflows/release.yml) on a `v*` tag, using PyPI trusted publishing (no token stored in the repository). The workflow refuses a tag that does not match the package version and smoke-tests the wheel before uploading.
 

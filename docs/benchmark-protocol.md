@@ -89,7 +89,9 @@ For each answer:
 1. If the answer contains a heading such as "References", "Bibliography", "Sources" or
    "Key papers" on its own line, only the text after the last such heading is used;
    otherwise the whole answer.
-2. `citeproof.parse.split_references` cuts that text into entries.
+2. `citeproof.parse.split_references` cuts that text into entries. Markdown tables become
+   one entry per row (header and separator lines dropped), and a reference written as one
+   field per bullet ("Authors:", "Title:", "DOI:" ...) becomes one entry.
 3. An entry is kept as a reference when `parse_reference` finds a DOI, PMID or PMCID, or a
    first author, a title and a year together. Prose paragraphs usually have none of these
    and are dropped.
@@ -119,6 +121,8 @@ The `report` command writes `bench/results/chatbots.md` and `.json`:
   per verdict with Wilson 95% intervals (`citeproof.bench.evaluate.wilson`), the share of
   answers with at least one `not_found` reference and with at least one problem
   (`not_found`, `wrong_metadata` or `retracted`), tokens, median latency, settings.
+- A reference repeated word for word within one answer is counted once (some models loop
+  and repeat the same list); the report gives the number of repeats dropped.
 - Reference-level intervals treat references as independent; references in one answer are
   correlated, so these intervals are too narrow. The answer-level statistics do not have
   this problem and are the primary outcome.
@@ -262,8 +266,11 @@ Pages read: Groq Services Agreement and legal index (last modified 22 June 2026,
   model. The website terms of use say API use is governed by the Services Agreement, not by them.
 - The Services Agreement treats outputs as customer data, and the customer is responsible
   for their use. It asks customers to "use discretion before relying on, publishing" output.
-  The ownership clause (section 8.1) was only read in summary and should be read in full
-  before raw answers are released.
+  Section 8.1, read in full on 2026-12-23, says the customer "retains all Intellectual
+  Property Rights in Customer Data (including in Inputs and Outputs)". No clause limits
+  publishing or redistributing outputs beyond the caution above. Section 6.3(e) bars using
+  the service to build a competing service; the benchmark answers are published for
+  measurement, not as training data for one.
 - Outputs must not have provenance or watermark information removed; answers are stored
   as returned.
 - The Acceptable Use Policy forbids use beyond published rate limits or across several

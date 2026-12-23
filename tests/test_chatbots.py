@@ -527,3 +527,17 @@ def test_sample_and_agreement(tmp_path: Path) -> None:
     assert 0 < res["kappa_all_verdicts"] < 1
     conf = res["citeproof_not_found_confirmed"]
     assert conf["k"] == conf["n"] - 1
+
+
+def test_report_counts_a_repeated_reference_once() -> None:
+    ref = {
+        "raw": "Smith J. A title. Lancet. 2020;1:2.",
+        "verdict": "not_found",
+        "sources_failed": [],
+    }
+    other = {**ref, "raw": "Lee K. Another title. BMJ. 2019;3:4.", "verdict": "verified"}
+    answers = [{"model": "m", "prompt_id": "p1", "finish_reason": "stop"}]
+    checks = [{"model": "m", "prompt_id": "p1", "n_refs": 3, "refs": [ref, ref, other]}]
+    s = cb.build_report(answers, checks, n_boot=10)["models"]["m"]
+    assert s["references"] == 2 and s["references_repeated"] == 1
+    assert s["verdicts"]["not_found"]["k"] == 1 and s["refs_per_answer_mean"] == 2

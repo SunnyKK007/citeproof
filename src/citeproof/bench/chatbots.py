@@ -638,6 +638,17 @@ def _latest(rows: list[dict[str, Any]]) -> dict[tuple[str, str], dict[str, Any]]
     return out
 
 
+def unique_refs(check_row: dict[str, Any]) -> list[dict[str, Any]]:
+    """References of one answer with exact repeats removed (models sometimes loop)."""
+    seen: set[str] = set()
+    out = []
+    for r in check_row["refs"]:
+        if r["raw"] not in seen:
+            seen.add(r["raw"])
+            out.append(r)
+    return out
+
+
 def _share(k: int, n: int) -> dict[str, Any]:
     lo, hi = wilson(k, n)
     return {"k": k, "n": n, "share": k / n if n else None, "ci95": [lo, hi] if n else None}
@@ -663,9 +674,10 @@ def build_report(
     for m in models:
         a_rows = [v for (mm, _), v in ans.items() if mm == m]
         c_rows = [v for (mm, _), v in chk.items() if mm == m]
-        refs = [r for c in c_rows for r in c["refs"]]
+        all_refs = [r for c in c_rows for r in c["refs"]]
+        refs = [r for c in c_rows for r in unique_refs(c)]
         verdicts = Counter(r["verdict"] for r in refs)
-        n_refs_list = [c["n_refs"] for c in c_rows]
+        n_refs_list = [len(unique_refs(c)) for c in c_rows]
         fab = {
             c["prompt_id"]: int(any(r["verdict"] == FABRICATED for r in c["refs"])) for c in c_rows
         }
@@ -684,6 +696,7 @@ def build_report(
             "answers_truncated": sum(a.get("finish_reason") in TRUNCATED for a in a_rows),
             "answers_without_references": sum(n == 0 for n in n_refs_list),
             "references": len(refs),
+            "references_repeated": len(all_refs) - len(refs),
             "refs_per_answer_mean": statistics.fmean(n_refs_list) if n_refs_list else None,
             "refs_per_answer_median": statistics.median(n_refs_list) if n_refs_list else None,
             "verdicts": {v: _share(verdicts[v], len(refs)) for v in VERDICTS},
@@ -749,7 +762,8 @@ def render_markdown(rep: dict[str, Any], prompts_sha256: str | None = None) -> s
         'Method: docs/benchmark-protocol.md. Verdicts are CiteProof\'s; "not found" counts as',
         "fabricated only after the human check on the verification sample. 95% Wilson",
         "intervals in brackets; reference-level intervals treat references as independent,",
-        "although references in one answer are not.",
+        "although references in one answer are not. A reference repeated word for word in the",
+        "same answer is counted once.",
         "",
     ]
     models = rep["models"]
@@ -759,14 +773,15 @@ def render_markdown(rep: dict[str, Any], prompts_sha256: str | None = None) -> s
     lines += [
         "## Answers",
         "",
-        "| Model | Answers | Checked | Truncated | No references | References | "
+        "| Model | Answers | Checked | Truncated | No references | References | Repeats dropped | "
         "Refs per answer (mean / median) | Upstream failures | Collected |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for m, s in models.items():
         lines.append(
             f"| {m} | {s['answers']} | {s['answers_checked']} | {s['answers_truncated']} | "
             f"{s['answers_without_references']} | {s['references']} | "
+            f"{s.get('references_repeated', 0)} | "
             f"{_num(s['refs_per_answer_mean'])} / {_num(s['refs_per_answer_median'], '{:g}')} | "
             f"{s['refs_with_upstream_failure']} | "
             f"{s['first_timestamp'] or 'n/a'} to {s['last_timestamp'] or 'n/a'} |"
@@ -870,7 +885,7 @@ def sample(
     """
     strata: dict[tuple[str, str], list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
     for c in sorted(_latest(checks).values(), key=lambda r: (r["model"], r["prompt_id"])):
-        for r in c["refs"]:
+        for r in unique_refs(c):
             strata[(c["model"], r["verdict"])].append((c, r))
     rng = random.Random(seed)
     picked = []

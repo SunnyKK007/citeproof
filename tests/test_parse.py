@@ -110,3 +110,33 @@ def test_one_field_per_bullet_is_one_reference() -> None:
     assert r.title == "Reduced Lung-Cancer Mortality with Volume CT Screening in a Randomized Trial"
     assert r.doi == "10.1056/nejmoa1911793" and r.pmid == "31995683"
     assert parse_reference(refs[1]).first_author == "Smith"
+
+
+def test_markdown_reference_table_rows() -> None:
+    text = (
+        "| Study | Authors | Title | Journal | Year | DOI | PMID |\n"
+        "|---|---|---|---|---|---|---|\n"
+        "| **NLST** | Aberle DR et al. | Reduced Lung-Cancer Mortality with Low-Dose CT "
+        "Screening | *N Engl J Med* | 2011 | 10.1056/NEJMoa1102873 | 21714641 |\n"
+        "| **NELSON** | de Koning HJ et al. | Reduced Lung-Cancer Mortality with Volume CT "
+        "Screening in a Randomized Trial | *N Engl J Med* | 2020 | 10.1056/NEJMoa1911793 | "
+        "31995683 |\n"
+    )
+    refs = split_references(text)
+    assert len(refs) == 2
+    r = parse_reference(refs[1])
+    assert r.first_author == "de Koning" and r.year == 2020 and r.pmid == "31995683"
+    assert r.title == "Reduced Lung-Cancer Mortality with Volume CT Screening in a Randomized Trial"
+    assert r.doi == "10.1056/nejmoa1911793"
+
+
+def test_markdown_table_without_field_columns_keeps_citation_cell() -> None:
+    text = (
+        "| # | Study (Citation) | Main finding |\n"
+        "|---|---|---|\n"
+        '| 1 | Schmid D, et al. "Physical activity and colon cancer risk: a meta-analysis." '
+        "Eur J Epidemiol. 2015;30:1-10 | lower risk |\n"
+    )
+    (ref,) = split_references(text)
+    r = parse_reference(ref)
+    assert r.first_author == "Schmid" and r.year == 2015 and "|" not in ref

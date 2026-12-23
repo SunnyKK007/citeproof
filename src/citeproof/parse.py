@@ -172,8 +172,60 @@ def _group_field_lines(lines: list[str]) -> list[str]:
     return out
 
 
+_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
+_COLUMN_LABELS = (
+    ("pmid", "PMID"),
+    ("doi", "DOI"),
+    ("author", "Authors"),
+    ("title", "Title"),
+    ("journal", "Journal"),
+    ("source", "Journal"),
+    ("year", "Year"),
+)
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def _tables_to_lines(lines: list[str]) -> list[str]:
+    """Markdown tables: one block per row, header and separator lines dropped.
+
+    With Title/Authors/Journal/Year/DOI/PMID columns a row becomes a labelled record
+    ('Authors: ...; Title: ...'); otherwise its cells are joined with '. '.
+    """
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        if i + 1 < len(lines) and "|" in lines[i] and _TABLE_SEP_RE.match(lines[i + 1]):
+            labels: list[str | None] = []
+            for h in _cells(lines[i]):
+                low = re.sub(r"[*_]", "", h).lower()
+                hits = [lab for key, lab in _COLUMN_LABELS if key in low]
+                # "DOI / PMID" keeps both; the cell text says which is which
+                labels.append(hits[0] if len(hits) == 1 else None)
+            labelled = "Title" in labels
+            i += 2
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                cells = _cells(lines[i])
+                if labelled:
+                    row = "; ".join(
+                        f"{lab}: {c}" for lab, c in zip(labels, cells, strict=False) if lab and c
+                    )
+                else:
+                    row = ". ".join(c.rstrip(".") for c in cells if c and c != "#")
+                out.extend(["", row, ""])
+                i += 1
+            continue
+        out.append(lines[i])
+        i += 1
+    return out
+
+
 def split_references(text: str) -> list[str]:
     lines = [ln.rstrip() for ln in text.splitlines()]
+    if any(_TABLE_SEP_RE.match(ln) for ln in lines):
+        lines = _tables_to_lines(lines)
     if sum(1 for ln in lines if FIELD_LINE_RE.match(ln)) >= 2:
         lines = _group_field_lines(lines)
     numbered = sum(1 for ln in lines if LIST_MARKER_RE.match(ln))

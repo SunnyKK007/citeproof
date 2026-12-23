@@ -283,7 +283,21 @@ On Citation-Integrity dev the cascade sends 130 of 316 claims (41.1%) to the LLM
 
 ### Chatbot citation benchmark ([protocol](docs/benchmark-protocol.md))
 
-A frozen set of 200 biomedical prompts (six topics, five prompt types, SHA-256 recorded) asks chatbots for papers with authors, title, journal, year and DOI or PMID. `python -m citeproof.bench.chatbots` collects answers from OpenAI, Anthropic, Gemini, Perplexity and Groq models, checks every extracted reference with CiteProof, and reports verdict rates with Wilson intervals, paired McNemar tests and prompt-level bootstrap intervals. A reference only counts as fabricated after a person confirms CiteProof's `not_found` on a blind sample, scored with Cohen's kappa. No results are published yet: collection needs API keys for each provider, and the protocol lists the terms checks to do before publishing answers.
+A frozen set of 200 biomedical prompts (six topics, five prompt types, SHA-256 recorded) asks chatbots for papers with authors, title, journal, year and DOI or PMID. `python -m citeproof.bench.chatbots` collects answers from OpenAI, Anthropic, Gemini, Perplexity and Groq models, checks every extracted reference with CiteProof, and reports verdict rates with Wilson intervals, paired McNemar tests and prompt-level bootstrap intervals. A reference only counts as fabricated after a person confirms CiteProof's `not_found` on a blind sample, scored with Cohen's kappa.
+
+**First results: two open models on Groq** ([report](bench/results/chatbots-groq-final/report.md)). Collected 21 to 23 December 2026, 200 prompts each, temperature 0, up to 8,192 output tokens.
+
+| Model | Answers with a reference CiteProof could not find | Answers with any problem reference | References checked | Verified | Wrong details | Not found |
+|---|---|---|---|---|---|---|
+| gpt-oss-120b | 82.0% [76.1-86.7] | 89.0% | 1,894 | 2.3% | 9.2% | 67.2% |
+| Qwen3.8-27B | 79.5% [73.4-84.5] | 94.5% | 1,141 | 6.0% | 15.8% | 61.7% |
+
+- Both models produced references that CiteProof could not match to any record in PubMed, Crossref or Europe PMC in about four out of five answers. The difference between them (+2.5 points, 95% CI -2.5 to +7.5, McNemar p = 0.42) is not significant.
+- Fewer than 1 in 15 references matched a real paper with correct details. One telltale pattern: 201 of the 1,966 not-found references give a PMID ending in `12345` (for example `32212345`).
+- "Not found" is **not yet** "fabricated". Spot checks show some misses are prose sentences or real papers buried in a description. A blind sample of 203 references (`bench/results/chatbots-groq-final/sample.csv`, labelled with `bench/annotate.html`) will measure how often CiteProof's verdicts are right before any fabrication rate is claimed.
+- Qwen3.8-27B often repeated its reference list in a loop: 1,214 of its 2,355 references were word-for-word repeats in the same answer and are counted once.
+- gpt-oss-20b is not in this table. On Groq's free tier its reasoning used up the token limit in most answers before any references were written, so it is being re-run on a GPU without that limit (`kaggle/citeproof_bench_gpt_oss_20b.ipynb`).
+- Checking these answers exposed three parser gaps (references as table rows, one field per bullet, bold author names). They were fixed before the numbers above were computed; the G1 resolver benchmark is unchanged by the fixes.
 
 ## How matching works
 

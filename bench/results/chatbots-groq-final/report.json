@@ -1,0 +1,198 @@
+{
+  "generated_at": "2026-12-23T19:00:26+00:00",
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0
+  },
+  "models": {
+    "groq:openai/gpt-oss-120b": {
+      "answers": 200,
+      "answers_checked": 200,
+      "answers_truncated": 3,
+      "answers_without_references": 0,
+      "references": 1894,
+      "references_repeated": 1,
+      "refs_per_answer_mean": 9.47,
+      "refs_per_answer_median": 8.0,
+      "verdicts": {
+        "verified": {
+          "k": 43,
+          "n": 1894,
+          "share": 0.02270327349524815,
+          "ci95": [
+            0.016898453532618294,
+            0.030440376009320296
+          ]
+        },
+        "wrong_metadata": {
+          "k": 175,
+          "n": 1894,
+          "share": 0.09239704329461457,
+          "ci95": [
+            0.08016725277821304,
+            0.10627696891025659
+          ]
+        },
+        "not_found": {
+          "k": 1273,
+          "n": 1894,
+          "share": 0.6721224920802534,
+          "ci95": [
+            0.6506506157240889,
+            0.6928975497287077
+          ]
+        },
+        "retracted": {
+          "k": 2,
+          "n": 1894,
+          "share": 0.0010559662090813093,
+          "ci95": [
+            0.0002896257390768611,
+            0.0038422259391664654
+          ]
+        },
+        "needs_review": {
+          "k": 401,
+          "n": 1894,
+          "share": 0.21172122492080253,
+          "ci95": [
+            0.1939153822694814,
+            0.23069413203350358
+          ]
+        }
+      },
+      "answers_with_not_found": {
+        "k": 164,
+        "n": 200,
+        "share": 0.82,
+        "ci95": [
+          0.7608840628376157,
+          0.8670544933746589
+        ]
+      },
+      "answers_with_any_problem": {
+        "k": 178,
+        "n": 200,
+        "share": 0.89,
+        "ci95": [
+          0.8390720169908702,
+          0.9262280983928396
+        ]
+      },
+      "refs_with_upstream_failure": 0,
+      "input_tokens_total": 23389,
+      "output_tokens_total": 457982,
+      "answers_with_usage": 200,
+      "latency_s_median": 17.286,
+      "first_timestamp": "2026-12-21T18:02:36+00:00",
+      "last_timestamp": "2026-12-23T06:23:13+00:00",
+      "settings": [
+        "{\"max_tokens\": 8192, \"temperature\": 0.0}"
+      ]
+    },
+    "groq:qwen/qwen3.8-27b": {
+      "answers": 200,
+      "answers_checked": 200,
+      "answers_truncated": 5,
+      "answers_without_references": 3,
+      "references": 1141,
+      "references_repeated": 1214,
+      "refs_per_answer_mean": 5.705,
+      "refs_per_answer_median": 5.0,
+      "verdicts": {
+        "verified": {
+          "k": 69,
+          "n": 1141,
+          "share": 0.060473269062226116,
+          "ci95": [
+            0.04806194120027733,
+            0.07583432532253244
+          ]
+        },
+        "wrong_metadata": {
+          "k": 180,
+          "n": 1141,
+          "share": 0.15775635407537247,
+          "ci95": [
+            0.1377583473329672,
+            0.18005120815488362
+          ]
+        },
+        "not_found": {
+          "k": 704,
+          "n": 1141,
+          "share": 0.6170026292725679,
+          "ci95": [
+            0.5884477922385063,
+            0.6447722444897188
+          ]
+        },
+        "retracted": {
+          "k": 1,
+          "n": 1141,
+          "share": 0.0008764241893076249,
+          "ci95": [
+            0.00015472316624505142,
+            0.004947816783386408
+          ]
+        },
+        "needs_review": {
+          "k": 187,
+          "n": 1141,
+          "share": 0.16389132340052587,
+          "ci95": [
+            0.1435461672109874,
+            0.18649215424763183
+          ]
+        }
+      },
+      "answers_with_not_found": {
+        "k": 159,
+        "n": 200,
+        "share": 0.795,
+        "ci95": [
+          0.7337418048192546,
+          0.8451390516889363
+        ]
+      },
+      "answers_with_any_problem": {
+        "k": 189,
+        "n": 200,
+        "share": 0.945,
+        "ci95": [
+          0.9042120755340645,
+          0.9690149791986299
+        ]
+      },
+      "refs_with_upstream_failure": 0,
+      "input_tokens_total": 11764,
+      "output_tokens_total": 443004,
+      "answers_with_usage": 200,
+      "latency_s_median": 14.9575,
+      "first_timestamp": "2026-12-21T18:02:52+00:00",
+      "last_timestamp": "2026-12-23T14:44:56+00:00",
+      "settings": [
+        "{\"max_tokens\": 8192, \"temperature\": 0.0}"
+      ]
+    }
+  },
+  "pairs": [
+    {
+      "model_a": "groq:openai/gpt-oss-120b",
+      "model_b": "groq:qwen/qwen3.8-27b",
+      "paired_prompts": 200,
+      "rate_a": 0.82,
+      "rate_b": 0.795,
+      "only_a": 15,
+      "only_b": 10,
+      "mcnemar_exact_p": 0.42435622215270996,
+      "diff": 0.025,
+      "diff_ci95_bootstrap": [
+        -0.025,
+        0.075
+      ]
+    }
+  ],
+  "prompts_file_sha256": "06a953d21c63a008dd586a498469fa6ff44f7e6fb3ef6a46b931b436fdf261a2",
+  "prompts_file_matches_frozen": true
+}

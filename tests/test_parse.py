@@ -75,3 +75,38 @@ def test_markdown_link_keeps_url() -> None:
         "[PubMed](https://www.ncbi.nlm.nih.gov/pubmed/31234567)"
     )
     assert r.pmid == "31234567" and r.first_author == "Smith"
+
+
+def test_bold_author_is_not_taken_as_title() -> None:
+    r = parse_reference(
+        "**Van den Berghe G**, et al. *Intensive insulin therapy in critically ill patients.* "
+        "**N Engl J Med**. 2001;345:1359‑1367. PMID: **11294973**. DOI: **10.1056/NEJMoa012667**."
+    )
+    assert r.title == "Intensive insulin therapy in critically ill patients"
+    assert r.first_author == "Van den Berghe" and r.pmid == "11294973"
+    assert r.doi == "10.1056/nejmoa012667" and r.year == 2001 and "*" not in r.raw
+
+
+def test_one_field_per_bullet_is_one_reference() -> None:
+    text = (
+        "### 2. The NELSON trial\n"
+        "It confirmed the NLST findings.\n\n"
+        "- **Authors:** de Koning HJ, van der Aalst CM, et al.\n"
+        "- **Title:** Reduced Lung-Cancer Mortality with Volume CT Screening "
+        "in a Randomized Trial\n"
+        "- **Journal:** *New England Journal of Medicine*\n"
+        "- **Year:** 2020\n"
+        "- **DOI:** [10.1056/NEJMoa1911793](https://doi.org/10.1056/NEJMoa1911793)\n"
+        "- **PMID:** [31995683](https://pubmed.ncbi.nlm.nih.gov/31995683/)\n\n"
+        "**Key Finding:** lower mortality.\n\n"
+        "- **Authors:** Smith J, Lee K.\n"
+        "- **Title:** A second labelled reference about screening outcomes\n"
+        "- **Year:** 2019\n"
+    )
+    refs = [r for r in split_references(text) if "Title:" in r]
+    assert len(refs) == 2
+    r = parse_reference(refs[0])
+    assert r.first_author == "de Koning" and r.year == 2020
+    assert r.title == "Reduced Lung-Cancer Mortality with Volume CT Screening in a Randomized Trial"
+    assert r.doi == "10.1056/nejmoa1911793" and r.pmid == "31995683"
+    assert parse_reference(refs[1]).first_author == "Smith"

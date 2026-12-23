@@ -130,8 +130,52 @@ def _is_continuation(prev: str, ln: str, base_indent: int) -> bool:
     return bool(re.search(r"(?:[,;:&\-/]|\band|\bin|\bof|\bthe)$", prev.rstrip()))
 
 
+# Chat assistants often list one field per bullet: "- **Title:** ...", "- **DOI:** ...".
+_FIELD_LABELS = (
+    r"authors?|title|journal|source|publication|published|year|date|volume|issue|pages?|"
+    r"doi|pmid|pmcid|link|url|citation"
+)
+FIELD_LINE_RE = re.compile(
+    rf"^\s*(?:[-*•–—·▪◦‣]\s+|\d{{1,3}}[.)]\s+)?(?:\*\*|__)?({_FIELD_LABELS})\s*(?:\*\*|__)?\s*:"
+    rf"\s*(?:\*\*|__)?",
+    re.IGNORECASE,
+)
+
+
+def _group_field_lines(lines: list[str]) -> list[str]:
+    """Join runs of labelled-field lines into one line per reference.
+
+    A run ends at a non-field line or when a label repeats (the next reference starts).
+    """
+    out: list[str] = []
+    run: list[str] = []
+    seen: set[str] = set()
+
+    def flush() -> None:
+        if run:
+            out.extend(["", "; ".join(run), ""])  # its own block in any split mode
+            run.clear()
+            seen.clear()
+
+    for ln in lines:
+        m = FIELD_LINE_RE.match(ln)
+        if not m:
+            flush()
+            out.append(ln)
+            continue
+        label = m.group(1).lower().rstrip("s")
+        if label in seen:
+            flush()
+        seen.add(label)
+        run.append(f"{m.group(1).capitalize()}: {ln[m.end() :].strip()}")
+    flush()
+    return out
+
+
 def split_references(text: str) -> list[str]:
     lines = [ln.rstrip() for ln in text.splitlines()]
+    if sum(1 for ln in lines if FIELD_LINE_RE.match(ln)) >= 2:
+        lines = _group_field_lines(lines)
     numbered = sum(1 for ln in lines if LIST_MARKER_RE.match(ln))
     blocks: list[list[str]] = []
     current: list[str] = []
@@ -174,7 +218,7 @@ def _first_author(raw: str) -> str | None:
         return m.group(1)
     # Vancouver "Smith J," / "De Luca G," / "van der Berg J," / "Müller H,"
     particles = "|".join(_PARTICLES)
-    m = re.match(rf"((?:(?:{particles})\s+)*{name}(?:\s{name})?)[\s,]+[A-Z]{{1,4}}\b", raw)
+    m = re.match(rf"((?:(?i:{particles})\s+)*{name}(?:\s{name})?)[\s,]+[A-Z]{{1,4}}\b", raw)
     if m:
         words = m.group(1).split()
         if len(words) > 1 and re.fullmatch(r"[A-Z]{1,4}", words[-1]):
@@ -295,11 +339,61 @@ def _markdown(raw: str) -> tuple[str, str | None]:
     title = (bold.group(1) or bold.group(2)).strip(" .") if bold else None
     text = _BOLD_RE.sub(lambda m: m.group(1) or m.group(2), raw)
     text = re.sub(r"(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])", r"\1", text)  # *Journal*
+    text = re.sub(r"\*\*|__", "", text)  # short bold spans such as PMID: **11294973**
     return text, title
+
+
+_LABELLED_RE = re.compile(rf"(?:^|;\s*)({_FIELD_LABELS}):\s*", re.IGNORECASE)
+
+
+def _labelled(raw: str) -> str | None:
+    """'Authors: X; Title: Y; Journal: Z; Year: 2011; DOI: ...' -> 'X. Y. Z. 2011. DOI ...'"""
+    parts = _LABELLED_RE.split(raw)
+    if len(parts) < 5 or parts[0].strip(" ;"):
+        return None
+    fields: dict[str, str] = {}
+    for label, value in zip(parts[1::2], parts[2::2], strict=False):
+        fields.setdefault(label.lower().rstrip("s"), value.strip(" ;."))
+    if "title" not in fields:
+        return None
+    out = [
+        fields.get("author", ""),
+        fields["title"],
+        fields.get("journal") or fields.get("source", ""),
+    ]
+    year = fields.get("year") or fields.get("date") or fields.get("published", "")
+    text = ". ".join(x for x in out if x) + "."
+    if year:
+        text += f" {year}."
+    for key, prefix in (
+        ("doi", "DOI: "),
+        ("pmid", "PMID: "),
+        ("pmcid", "PMCID: "),
+        ("link", ""),
+        ("url", ""),
+    ):
+        if fields.get(key):
+            text += f" {prefix}{fields[key]}."
+    return text
+
+
+def _title_like(span: str) -> bool:
+    """A Markdown-emphasised span that is a title, not an author list or a journal."""
+    words = span.split()
+    if len(words) < 4 or re.search(r"\bet\s+al\b", span):
+        return False
+    if all(len(w.strip(".,")) <= 5 and w[:1].isupper() for w in words):
+        return False  # "N Engl J Med", "J Am Coll Cardiol"
+    return not re.search(r"\s[A-Z]{1,3}(?:,|$)", span)  # "Van den Berghe G", "Smith J, Lee K"
 
 
 def parse_reference(raw: str) -> ParsedReference:
     raw, bold_title = _markdown(re.sub(r"\s+", " ", raw).strip())
+    if bold_title and not _title_like(bold_title):
+        bold_title = None
+    labelled = _labelled(raw)
+    if labelled:
+        raw, bold_title = labelled, None
     doi_m = DOI_RE.search(raw)
     pmid_m = PMID_RE.search(raw) or PUBMED_URL_RE.search(raw)
     pmcid_m = PMCID_RE.search(raw)

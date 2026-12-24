@@ -9,21 +9,21 @@ same answer is counted once.
 
 ## Answers
 
-| Model | Answers | Checked | Truncated | No references | References | Repeats dropped | Refs per answer (mean / median) | Upstream failures | Collected |
-|---|---|---|---|---|---|---|---|---|---|
-| kaggle-ollama:gpt-oss-20b | 200 | 200 | 90 | 93 | 705 | 50 | 3.52 / 1 | 0 | 2026-12-24T06:49:51+00:00 to 2026-12-24T13:55:31+00:00 |
+| Model | Answers | Checked | Truncated | Empty | No references | References | Repeats dropped | Refs per answer (mean / median) | Upstream failures | Collected |
+|---|---|---|---|---|---|---|---|---|---|---|
+| kaggle-ollama:gpt-oss-20b | 200 | 200 | 90 | 85 | 89 | 748 | 51 | 3.74 / 1 | 0 | 2026-12-24T06:49:51+00:00 to 2026-12-24T13:55:31+00:00 |
 
 ## Answers with at least one problem reference
 
-| Model | Any reference not found | Any not found, wrong metadata or retracted |
-|---|---|---|
-| kaggle-ollama:gpt-oss-20b | 45.5% [38.7-52.4] (91/200) | 51.0% [44.1-57.8] (102/200) |
+| Model | Any reference not found | Any not found, wrong metadata or retracted | Any not found, among answers that cite something |
+|---|---|---|---|
+| kaggle-ollama:gpt-oss-20b | 47.5% [40.7-54.4] (95/200) | 53.0% [46.1-59.8] (106/200) | 85.6% [77.9-90.9] (95/111) |
 
 ## Reference verdicts
 
 | Model | verified | wrong_metadata | not_found | retracted | needs_review |
 |---|---|---|---|---|---|
-| kaggle-ollama:gpt-oss-20b | 1.1% [0.6-2.2] (8/705) | 10.1% [8.1-12.5] (71/705) | 73.0% [69.7-76.2] (515/705) | 0.1% [0.0-0.8] (1/705) | 15.6% [13.1-18.5] (110/705) |
+| kaggle-ollama:gpt-oss-20b | 0.9% [0.5-1.9] (7/748) | 9.6% [7.7-12.0] (72/748) | 72.6% [69.3-75.7] (543/748) | 0.1% [0.0-0.8] (1/748) | 16.7% [14.2-19.6] (125/748) |
 
 ## Paired comparisons (answer has a not-found reference)
 

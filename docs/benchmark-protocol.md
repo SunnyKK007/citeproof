@@ -5,8 +5,8 @@ exist, have wrong metadata, or have been retracted, when asked biomedical questi
 invite citations. The harness is `src/citeproof/bench/chatbots.py`; its tests
 (`tests/test_chatbots.py`) run offline with every provider mocked.
 
-No results are reported here. Numbers appear only in `bench/results/chatbots.md` and
-`bench/results/chatbots.json`, which the `report` command writes from measured data.
+No results are reported here. Numbers appear only in `report.md` and `report.json` inside
+each results folder, which the `report` command writes from measured data.
 
 ## 1. Prompts
 
@@ -119,18 +119,19 @@ A reference counts as fabricated when CiteProof returns `not_found` **and** a hu
 confirms it on the verification sample (section 5). The report's headline per-model
 statistic is the share of answers with at least one `not_found` reference; any public
 claim about fabrication must be paired with the human confirmation rate of `not_found`
-from the sample (`citeproof_not_found_confirmed` from the `kappa` command). `wrong_metadata`
+from the sample, per model (`citeproof_not_found_confirmed` from the `kappa` command). `wrong_metadata`
 and `retracted` are reported separately and are not fabrication.
 
 ## 4. Statistics
 
-The `report` command writes `bench/results/chatbots.md` and `.json`:
+The `report` command writes `report.md` and `report.json` into the results folder:
 
-- Per model: answers collected and checked, truncated answers, answers without any
-  extracted reference, references per answer (mean and median), the share of references
+- Per model: answers collected and checked, truncated answers, empty answers, answers without
+  any extracted reference, references per answer (mean and median), the share of references
   per verdict with Wilson 95% intervals (`citeproof.bench.evaluate.wilson`), the share of
   answers with at least one `not_found` reference and with at least one problem
-  (`not_found`, `wrong_metadata` or `retracted`), tokens, median latency, settings.
+  (`not_found`, `wrong_metadata` or `retracted`), the `not_found` share again among answers
+  that cite at least one reference, tokens, median latency, settings.
 - A reference repeated word for word within one answer is counted once (some models loop
   and repeat the same list); the report gives the number of repeats dropped.
 - Reference-level intervals treat references as independent; references in one answer are
@@ -147,8 +148,8 @@ The `report` command writes `bench/results/chatbots.md` and `.json`:
 
 ```bash
 .venv/bin/python -m citeproof.bench.chatbots sample --per-stratum 25 --seed 0
-# annotate bench/results/chatbots/sample.csv, then
-.venv/bin/python -m citeproof.bench.chatbots kappa bench/results/chatbots/sample.csv
+# label sample.csv with bench/annotate.html, which exports sample-labelled.csv, then
+.venv/bin/python -m citeproof.bench.chatbots kappa sample-labelled.csv
 ```
 
 To label the sample, open `bench/annotate.html` in a browser (no server needed) and load
@@ -165,12 +166,13 @@ model or CiteProof's verdict.
   annotators must not see.
 - Labels (`human_label`): `verified`, `wrong_metadata`, `not_found`, `retracted`, or
   `unsure`; `human_is_reference` is `no` when the extracted text is not a reference at all
-  (an extraction error). Annotators search PubMed, Crossref, the DOI resolver and the
-  publisher's site; a reference is `not_found` only when no work with that title and
+  (an extraction error). Annotators search PubMed, Crossref, Europe PMC, Google Scholar and
+  the DOI resolver; a reference is `not_found` only when no work with that title and
   substantially those authors exists.
-- Agreement: `kappa` reports Cohen's kappa over all verdicts, kappa for `not_found` versus
-  the rest, the share of CiteProof `not_found` references the annotator confirmed (with a
-  Wilson interval), and the confusion counts. Rows marked `unsure`, unlabelled, or not a
+- Agreement: `kappa` reports Cohen's kappa over all verdicts (leaving out CiteProof's
+  `needs_review`, which has no human label), kappa for `not_found` versus the rest, the share
+  of CiteProof `not_found` references the annotator confirmed per model (with a Wilson
+  interval), and the confusion counts. Rows marked `unsure`, unlabelled, or not a
   reference are excluded and counted. Ideally two annotators label independently and their
   own kappa is reported too.
 

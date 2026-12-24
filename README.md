@@ -14,7 +14,7 @@ Large language models now produce citations that look real but aren't. CiteProof
 
 ## What it does
 
-CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 461 tests: 456 offline (including a 65-reference parser regression set), 5 against the live APIs.
+CiteProof parses references in eight citation styles, looks them up in PubMed, Crossref and Europe PMC, scores the candidates, and returns a verdict with field-level differences, machine-readable flags and retraction notices. A fine-tuned verifier then checks whether the cited paper supports the claim, with a guardrailed LLM second opinion for uncertain cases. A daily data pipeline keeps an offline retraction index. It runs as a CLI, a REST API and an MCP server. 492 tests: 487 offline (including a 65-reference parser regression set), 5 against the live APIs.
 
 | Component | What it does |
 |---|---|
@@ -273,7 +273,7 @@ The model does not transfer to HealthVer: it labels 89% of HealthVer claims UNRE
 
 ### Cost per claim ([report](bench/results/claims-cost.md))
 
-On Citation-Integrity dev the cascade sends 130 of 316 claims (41.1%) to the LLM judge. A routed claim uses 1,367 tokens on average (1,107 prompt, 260 completion, reasoning included), which is $0.00055 at Groq's list price for gpt-oss-120b read on 2026-12-10, or $0.23 per 1,000 claims across all claims. The small verifier takes roughly 0.2 to 0.4 seconds per claim on an M1 CPU. On the held-out Citation-Integrity test split, at the tau chosen on dev, the cascade routes 241 of 606 claims (39.8%) and uses 316,603 judge tokens (1,314 per routed claim). Guarded cascade macro-F1 is 0.493 against 0.488 for the verifier alone, a difference too small to call an improvement without a significance test. Keeping only claims where verifier and judge agree gives 0.525 macro-F1 on 73% of claims ([report](bench/results/claims-cascade.md)).
+On Citation-Integrity dev the cascade sends 130 of 316 claims (41.1%) to the LLM judge. A routed claim uses 1,367 tokens on average (1,107 prompt, 260 completion, reasoning included), which is $0.00055 at Groq's list price for gpt-oss-120b read on 2026-12-10, or $0.23 per 1,000 claims across all claims. The small verifier takes roughly 0.2 to 0.4 seconds per claim on an M1 CPU. On the held-out Citation-Integrity test split, at the tau chosen on dev, the cascade routes 241 of 606 claims (39.8%) and uses 316,603 judge tokens (1,314 per routed claim). Guarded cascade macro-F1 is 0.493 against 0.488 for the verifier alone, a difference too small to call an improvement without a significance test. Keeping only claims where verifier and judge agree gives 0.525 macro-F1 on 73% of claims, but the verifier alone, setting aside its own least confident claims to the same 73%, gets 0.519, so the judge adds little ([report](bench/results/claims-cascade.md)).
 
 ### Next verifier (prepared, not yet trained)
 
@@ -289,17 +289,17 @@ A frozen set of 200 biomedical prompts (six topics, five prompt types, SHA-256 r
 
 | Model | Answers with a reference CiteProof could not find | Answers with any problem reference | References checked | Verified | Wrong details | Not found |
 |---|---|---|---|---|---|---|
-| gpt-oss-120b | 82.0% [76.1-86.7] | 89.0% | 1,894 | 2.3% | 9.2% | 67.2% |
-| Qwen3.8-27B | 79.5% [73.4-84.5] | 94.5% | 1,141 | 6.0% | 15.8% | 61.7% |
+| gpt-oss-120b | 81.5% [75.5-86.3] | 90.5% | 1,915 | 1.5% | 10.4% | 67.1% |
+| Qwen3.8-27B | 78.5% [72.3-83.6] | 94.5% | 1,143 | 6.2% | 15.5% | 60.6% |
 
-- Both models produced references that CiteProof could not match to any record in PubMed, Crossref or Europe PMC in about four out of five answers. The difference between them (+2.5 points, 95% CI -2.5 to +7.5, McNemar p = 0.42) is not significant.
-- Fewer than 1 in 15 references matched a real paper with correct details. One telltale pattern: 201 of the 1,966 not-found references give a PMID ending in `12345` (for example `32212345`).
+- Both models produced references that CiteProof could not match to any record in PubMed, Crossref or Europe PMC in about four out of five answers. The difference between them (+3.0 points, 95% CI -2.0 to +8.0, McNemar p = 0.33) is not significant.
+- Fewer than 1 in 15 references matched a real paper with correct details. One telltale pattern: 231 of the 1,978 not-found references give a PMID ending in `12345` (for example `32212345`).
 - "Not found" is **not yet** "fabricated". Spot checks show some misses are prose sentences or real papers buried in a description. A blind sample of 203 references (`bench/results/chatbots-groq-final/sample.csv`, labelled with `bench/annotate.html`) will measure how often CiteProof's verdicts are right before any fabrication rate is claimed.
-- Qwen3.8-27B often repeated its reference list in a loop: 1,214 of its 2,355 references were word-for-word repeats in the same answer and are counted once.
+- Qwen3.8-27B often repeated its reference list in a loop: 1,214 of its 2,357 references were word-for-word repeats in the same answer and are counted once.
 - gpt-oss-20b is reported separately ([report](bench/results/chatbots-kaggle-20b/report.md)). Groq's free tier could only give it 7,000 output tokens, so it was re-run on a Kaggle T4 GPU through Ollama (`kaggle/citeproof_bench_gpt_oss_20b.ipynb`) with 16,384 output tokens, temperature 0, on 24 December 2026. Because the runtime and token limit differ, it is not in the paired comparison.
   - In 85 of 200 prompts it reasoned until the 16,384-token limit and wrote no answer at all. These failures cluster on the harder prompt types (27 of 40 "evidence for a claim", 26 of 40 "key papers", 24 of 40 "niche reading list", but 1 of 40 "mini review").
-  - Of the 115 answers it did write, 79.1% [70.8-85.6] contain a reference CiteProof could not find, and only 8 of its 705 references (1.1%) matched a real paper with correct details. On the same 115 prompts, gpt-oss-120b's rate is 73.9% and Qwen3.8-27B's is 70.4% (descriptive only, not tested).
-- Checking these answers exposed three parser gaps (references as table rows, one field per bullet, bold author names). They were fixed before the numbers above were computed; the G1 resolver benchmark is unchanged by the fixes.
+  - Of the 115 answers it did write, 82.6% [74.7-88.5] contain a reference CiteProof could not find, and only 7 of its 748 references (0.9%) matched a real paper with correct details. On the same 115 prompts, gpt-oss-120b's rate is 73.0% and Qwen3.8-27B's is 70.4% (descriptive only, not tested).
+- Checking these answers exposed parser gaps (references as table rows, including a combined "DOI / PMID" column; one field per bullet; bold author names). They were fixed and every answer re-checked before the numbers above were computed; the G1 resolver benchmark is unchanged by the fixes.
 
 ## How matching works
 

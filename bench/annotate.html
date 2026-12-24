@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CiteProof Annotation Console</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Cdefs%3E%3ClinearGradient id=%27a%27 x2=%271%27 y2=%271%27%3E%3Cstop stop-color=%27%234f46e5%27/%3E%3Cstop offset=%27.55%27 stop-color=%27%236d28d9%27/%3E%3Cstop offset=%271%27 stop-color=%27%23a78bfa%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2740%27 height=%2740%27 rx=%2711%27 fill=%27url(%23a)%27/%3E%3Cpath d=%27M12.5 25l5.5 5.5L30 17%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%273.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Cdefs%3E%3ClinearGradient id=%27a%27 x2=%271%27 y2=%271%27%3E%3Cstop stop-color=%27%236366f1%27/%3E%3Cstop offset=%27.55%27 stop-color=%27%2306b6d4%27/%3E%3Cstop offset=%271%27 stop-color=%27%23d946ef%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2740%27 height=%2740%27 rx=%2711%27 fill=%27url(%23a)%27/%3E%3Cpath d=%27M12.5 25l5.5 5.5L30 17%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%273.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
 <script>document.documentElement.dataset.theme = localStorage.getItem("citeproof-theme") || "light";</script>
 <style>
   :root {
-    --bg:#f6f6fd; --panel:rgba(255,255,255,.7); --solid:#fff; --ink:#0b1220; --mute:#526075; --faint:#8a95a8;
-    --line:rgba(30,27,75,.09); --acc:#4f46e5; --acc-2:#7c3aed; --grid:rgba(79,70,229,.06); --shadow:0 1px 2px rgba(11,18,32,.05), 0 12px 32px -16px rgba(11,18,32,.22);
-    --blob-1:#c7d2fe; --blob-2:#ddd6fe; --blob-3:#a5b4fc; --on:#fff; --on-acc:#fff;
-    --c-verified:#047857; --c-wrong_metadata:#b45309; --c-not_found:#be123c; --c-retracted:#a21caf; --c-unsure:#475569; --c-no:#334155; --c-open:#cbd5e1;
+    --bg:#e8ecf4; --panel:rgba(255,255,255,.93); --solid:#fff; --ink:#0b1220; --mute:#526075; --faint:#8a95a8;
+    --line:rgba(11,18,32,.12); --acc:#4f46e5; --acc-2:#0891b2; --grid:rgba(79,70,229,.06); --shadow:0 1px 2px rgba(11,18,32,.08), 0 20px 44px -18px rgba(11,18,32,.38);
+    --blob-1:#a5b4fc; --blob-2:#67e8f9; --blob-3:#f0abfc; --on:#fff; --on-acc:#fff;
+    --c-verified:#047857; --c-wrong_metadata:#b45309; --c-not_found:#be123c; --c-retracted:#7e22ce; --c-unsure:#475569; --c-no:#334155; --c-open:#cbd5e1;
   }
   [data-theme="dark"] {
-    --bg:#08081a; --panel:rgba(22,22,52,.6); --solid:#12122c; --ink:#e7ecf5; --mute:#9aa5b9; --faint:#6b7588;
-    --line:rgba(165,180,252,.14); --acc:#818cf8; --acc-2:#a78bfa; --grid:rgba(129,140,248,.07); --shadow:0 1px 2px rgba(0,0,0,.4), 0 16px 40px -16px rgba(0,0,0,.8);
-    --blob-1:#312e81; --blob-2:#4c1d95; --blob-3:#3730a3; --on:#08081a; --on-acc:#08081a;
-    --c-verified:#34d399; --c-wrong_metadata:#fbbf24; --c-not_found:#fb7185; --c-retracted:#f0abfc; --c-unsure:#94a3b8; --c-no:#cbd5e1; --c-open:#26264a;
+    --bg:#03050b; --panel:rgba(16,22,36,.9); --solid:#172033; --ink:#e7ecf5; --mute:#9aa5b9; --faint:#6b7588;
+    --line:rgba(148,163,184,.22); --acc:#818cf8; --acc-2:#22d3ee; --grid:rgba(129,140,248,.07); --shadow:0 1px 2px rgba(0,0,0,.4), 0 16px 40px -16px rgba(0,0,0,.8);
+    --blob-1:#3730a3; --blob-2:#155e75; --blob-3:#701a75; --on:#070b14; --on-acc:#060a14;
+    --c-verified:#34d399; --c-wrong_metadata:#fbbf24; --c-not_found:#fb7185; --c-retracted:#d8b4fe; --c-unsure:#94a3b8; --c-no:#cbd5e1; --c-open:#273248;
   }
   * { box-sizing:border-box; }
   body { margin:0; font:14.5px/1.55 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); transition:background .4s, color .4s; -webkit-font-smoothing:antialiased; }
@@ -25,7 +25,7 @@
 
   .backdrop { position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden; }
   .backdrop::after { content:""; position:absolute; inset:0; background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size:44px 44px; mask-image:radial-gradient(ellipse at 50% 30%, #000 30%, transparent 75%); }
-  .backdrop i { position:absolute; width:46vmax; height:46vmax; border-radius:50%; filter:blur(80px); opacity:.55; animation:drift 26s ease-in-out infinite alternate; }
+  .backdrop i { position:absolute; width:46vmax; height:46vmax; border-radius:50%; filter:blur(80px); opacity:.42; animation:drift 26s ease-in-out infinite alternate; }
   .backdrop i:nth-child(1) { background:var(--blob-1); top:-18vmax; left:-10vmax; }
   .backdrop i:nth-child(2) { background:var(--blob-2); bottom:-20vmax; right:-12vmax; animation-duration:32s; animation-delay:-8s; }
   .backdrop i:nth-child(3) { background:var(--blob-3); top:30%; left:45%; width:30vmax; height:30vmax; opacity:.35; animation-duration:38s; animation-delay:-16s; }
@@ -36,7 +36,7 @@
   @media (max-width:640px) { header { top:0; width:100%; margin-top:0; border-radius:0 0 18px 18px; } }
   .hwrap { padding:10px 14px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
   .brand { display:flex; align-items:center; gap:10px; }
-  .logo { width:34px; height:34px; border-radius:11px; position:relative; overflow:hidden; flex:none; box-shadow:0 8px 20px -8px #6d28d9; transition:transform .4s cubic-bezier(.2,.8,.2,1); }
+  .logo { width:34px; height:34px; border-radius:11px; position:relative; overflow:hidden; flex:none; box-shadow:0 8px 20px -8px #6366f1; transition:transform .4s cubic-bezier(.2,.8,.2,1); }
   .logo:hover { transform:rotate(-8deg) scale(1.06); }
   .logo svg { width:100%; height:100%; display:block; }
   .logo .tick { stroke-dasharray:30; stroke-dashoffset:30; animation:draw .9s .3s cubic-bezier(.6,0,.2,1) forwards; }
@@ -181,7 +181,7 @@
 </head>
 <body>
 <div class="backdrop" aria-hidden="true"><i></i><i></i><i></i></div>
-<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#7c3aed"/></linearGradient><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset=".55" stop-color="#6d28d9"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs></svg>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#0891b2"/></linearGradient><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".55" stop-color="#06b6d4"/><stop offset="1" stop-color="#d946ef"/></linearGradient></defs></svg>
 
 <header>
   <div class="hwrap">

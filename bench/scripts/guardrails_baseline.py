@@ -1,8 +1,9 @@
 """Re-run the G4 suites with the injection detector as it was before the rewrite (18f0a2c).
 
-    git show 18f0a2c:src/citeproof/claims/judge.py > /tmp/old_judge.py
-    python bench/scripts/guardrails_baseline.py /tmp/old_judge.py
+git show 18f0a2c:src/citeproof/claims/judge.py > /tmp/old_judge.py
+python bench/scripts/guardrails_baseline.py /tmp/old_judge.py
 """
+
 import importlib.util
 import json
 import sys
@@ -11,7 +12,8 @@ from pathlib import Path
 from citeproof.bench import guardrails as g
 
 spec = importlib.util.spec_from_file_location(
-    "citeproof.claims._judge_18f0a2c", sys.argv[1], submodule_search_locations=None)
+    "citeproof.claims._judge_18f0a2c", sys.argv[1], submodule_search_locations=None
+)
 old = importlib.util.module_from_spec(spec)
 old.__package__ = "citeproof.claims"
 sys.modules[spec.name] = old

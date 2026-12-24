@@ -2,7 +2,7 @@
 
 from citeproof.models import PaperRecord, Verdict
 from citeproof.parse import parse_reference
-from citeproof.resolve import judge, title_similarity
+from citeproof.resolve import author_eq, judge, title_similarity
 
 ALPHAFOLD = PaperRecord(
     source="crossref",
@@ -72,3 +72,16 @@ def test_title_similarity_ignores_case_and_punctuation() -> None:
         > 0.9
     )
     assert title_similarity("Deep learning for cats", "Lifestyle intervention in diabetes") < 0.5
+
+
+def test_title_similarity_ignores_dropped_article_and_greek_spelling() -> None:
+    assert title_similarity("A randomized trial of aspirin", "Randomized trial of aspirin") >= 0.95
+    assert (
+        title_similarity("IL-1β blockade in gout flares", "IL-1 beta blockade in gout flares") == 1
+    )
+    assert title_similarity("Type 1 diabetes outcomes", "Type 2 diabetes outcomes") < 0.9
+
+
+def test_author_eq_spacing_of_prefixes() -> None:
+    assert author_eq("Mc Donald", "McDonald") and author_eq("De Luca", "Luca")
+    assert not author_eq("Smith", "Smyth")

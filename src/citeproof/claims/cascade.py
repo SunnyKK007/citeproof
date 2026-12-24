@@ -2,8 +2,9 @@
 
 Stage 1, the fine-tuned verifier, answers when it is confident. Uncertain claims (calibrated
 top probability below `tau`) and every MISREPRESENTS prediction (its weakest class) go to
-the LLM judge. Every rule below was fixed before any LLM call was made; `tau` and the
-abstention rule are chosen on Citation-Integrity dev only and applied unchanged to test.
+the LLM judge. Every rule below was fixed before any LLM call was made; `tau` is
+chosen on Citation-Integrity dev only and applied unchanged to test; both abstention rules
+are always reported.
 
 Final decision for a routed claim:
 - judge failed (rate limit, truncated, malformed)      -> small model's label, NEEDS_REVIEW
@@ -61,7 +62,7 @@ def judge_path(split: str, variant: str = "base") -> Path:
 
 
 def routed(probs: list[float], tau: float) -> bool:
-    top = max(range(len(probs)), key=probs.__getitem__)
+    top = _argmax(probs)
     return top == MIS or probs[top] < tau
 
 

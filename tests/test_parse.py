@@ -130,6 +130,22 @@ def test_markdown_reference_table_rows() -> None:
     assert r.doi == "10.1056/nejmoa1911793"
 
 
+def test_markdown_table_combined_id_column_and_bold_cells() -> None:
+    text = (
+        "| # | Authors | Title | Journal | Year | DOI / PMID |\n"
+        "|---|---|---|---|---|---|\n"
+        "| 1 | **M. A. Edwards**, R. A. Bellinger, et al. | **“Impact of Lead Service Line "
+        "Replacement on Children’s Blood Lead Levels.”** | *Environ Health Perspect* | 2022 | "
+        "**10.1289/EHP10623** |\n"
+        "| 2 | Aberle DR et al. | Reduced Lung-Cancer Mortality with Low-Dose CT Screening | "
+        "*N Engl J Med* | 2011 | PMID: 21714641 |\n"
+    )
+    a, b = (parse_reference(r) for r in split_references(text))
+    assert a.doi == "10.1289/ehp10623" and a.first_author == "Edwards"
+    assert a.title is not None and a.title.startswith("Impact of Lead Service Line")
+    assert b.pmid == "21714641"
+
+
 def test_markdown_table_without_field_columns_keeps_citation_cell() -> None:
     text = (
         "| # | Study (Citation) | Main finding |\n"
@@ -140,3 +156,26 @@ def test_markdown_table_without_field_columns_keeps_citation_cell() -> None:
     (ref,) = split_references(text)
     r = parse_reference(ref)
     assert r.first_author == "Schmid" and r.year == 2015 and "|" not in ref
+
+
+def test_bracketed_year_in_title_is_not_the_publication_year() -> None:
+    r = parse_reference(
+        "Smith J. Revisiting the Framingham study (1948). N Engl J Med. 2019;380:11-20."
+    )
+    assert r.year == 2019
+
+
+def test_doi_drops_invisible_and_full_width_characters() -> None:
+    for raw in (
+        "Doe J. A title here. 2021. doi:10.1056/NEJ\u00adMoa2034577",
+        "Doe J. A title here. 2021. doi:10.1056/NEJMoa2034577\u200b",
+        "Doe J. A title here. 2021. doi:10.1056/NEJMoa2034577。",
+        "Doe J. A title here. 2021. doi:10.1056/NEJMoa2034577，PMID 33301246",
+    ):
+        assert parse_reference(raw).doi == "10.1056/nejmoa2034577"
+
+
+def test_identifier_only_lines_are_kept() -> None:
+    for text in ("PMID: 33301246\nPMID: 32109013", "1. PMID 33301246\n2. PMID 32109013"):
+        refs = split_references(text)
+        assert [parse_reference(r).pmid for r in refs] == ["33301246", "32109013"]

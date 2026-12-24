@@ -36,6 +36,7 @@ MAX_REFERENCES = 100
 MAX_BODY_BYTES = 256 * 1024
 REQUEST_DEADLINE = 180.0  # seconds
 GLOBAL_IN_FLIGHT = 16  # references being checked at once, across all requests
+CLAIMS_IN_FLIGHT = 2  # claim checks run the model on CPU and may call the paid LLM reviewer
 
 state: dict[str, object] = {}
 
@@ -45,6 +46,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     http = HttpClient()
     state["http"] = http
     state["slots"] = asyncio.Semaphore(GLOBAL_IN_FLIGHT)
+    state["claim_slots"] = asyncio.Semaphore(CLAIMS_IN_FLIGHT)
     try:  # share one client (cache, rate limits) with the claim checker
         from . import mcp_server
 
@@ -82,8 +84,11 @@ async def limit_body(
 ) -> Response:
     t0 = time.monotonic()
     length = request.headers.get("content-length")
-    if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
-        response: Response = JSONResponse({"detail": "Request body too large."}, status_code=413)
+    if request.method == "POST" and not (length and length.isdigit()):
+        # a chunked body has no length to check, so it could be any size
+        response: Response = JSONResponse({"detail": "Content-Length required."}, status_code=411)
+    elif length and length.isdigit() and int(length) > MAX_BODY_BYTES:
+        response = JSONResponse({"detail": "Request body too large."}, status_code=413)
     else:
         response = await call_next(request)
     response.headers.update(SECURITY_HEADERS)
@@ -175,8 +180,10 @@ async def claim(req: ClaimRequest) -> dict[str, Any]:
 
     from .mcp_server import check_claim
 
+    slots = state["claim_slots"]
+    assert isinstance(slots, asyncio.Semaphore)
     try:
-        async with asyncio.timeout(REQUEST_DEADLINE):
+        async with asyncio.timeout(REQUEST_DEADLINE), slots:
             out = await check_claim(
                 req.claim, req.reference, req.pmid, req.abstract, req.review, None, req.source
             )

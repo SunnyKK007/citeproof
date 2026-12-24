@@ -44,6 +44,13 @@ def fetch_index(url: str = INDEX_URL, dest: Path = CACHE) -> Path:
     return dest
 
 
+def _positive(v: str) -> int:
+    n = int(v)
+    if n < 1:  # 0 would slice [-0:], i.e. every update file PubMed has
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return n
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="citeproof-pipeline",
@@ -53,7 +60,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--lake", type=Path, help="lake root (default $CITEPROOF_LAKE or ./data/lake)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="download, parse, build gold, check quality")
-    r.add_argument("--pubmed-files", type=int, default=1, help="newest N daily update files")
+    r.add_argument(
+        "--pubmed-files", type=_positive, default=1, help="newest N daily update files (1 or more)"
+    )
     r.add_argument("--file", action="append", dest="names", help="specific update file name(s)")
     r.add_argument("--no-download", action="store_true", help="reuse files already in bronze")
     sub.add_parser("status", help="summary of the last run")

@@ -70,10 +70,9 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 [tool.ruff.lint.per-file-ignores]
 "src/citeproof/bench/evaluate.py" = ["E501"]  # markdown table rows
 "src/citeproof/bench/retraction_coverage.py" = ["E501"]  # markdown report rows
-"kaggle/build_notebook.py" = ["E501"]
+"kaggle/build_notebook.py" = ["E501"]  # shell commands inside notebook cell strings
 "tests/test_pipeline.py" = ["E501"]  # fixture XML and CSV rows
-"tests/test_guardrail_suite.py" = ["E501"]
-"src/citeproof/bench/guardrails.py" = ["E501"]  # markdown report rows  # shell commands inside notebook cell strings
+"tests/test_guardrail_suite.py" = ["E501"]  # test sentences kept verbatim
 
 [[tool.mypy.overrides]]
 module = ["citeproof.claims.*"]

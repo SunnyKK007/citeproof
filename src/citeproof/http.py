@@ -144,7 +144,10 @@ class Cache:
             return None
         if not row:
             return None
-        body = json.loads(row[0])
+        try:
+            body = json.loads(row[0])
+        except ValueError:  # a corrupt row is a cache miss, not a failed source
+            return None
         limit = NEGATIVE_TTL if body == _NOT_FOUND else ttl
         return body if time.time() - row[1] < limit else None
 

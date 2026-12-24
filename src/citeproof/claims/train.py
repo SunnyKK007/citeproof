@@ -98,6 +98,10 @@ def load_synthetic(path: str | Path) -> list[datasets.Example]:
     Refuses items whose source is not a training example, so dev/test text can never leak
     into training through a synthetic file.
     """
+    if datasets.RETRIEVAL != "bm25":
+        # synth.py stores BM25 evidence; mixed with hybrid evidence for real examples, the
+        # evidence style alone would give away the synthetic label
+        raise ValueError("synthetic negatives carry BM25 evidence; train them with bm25")
     latest: dict[str, dict[str, Any]] = {}
     for n, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():

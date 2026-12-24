@@ -1,4 +1,4 @@
-"""Shared data models. The API, CLI and (later) MCP server all speak these types."""
+"""Shared data models. The API, CLI and MCP server all speak these types."""
 
 from __future__ import annotations
 

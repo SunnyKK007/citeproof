@@ -525,8 +525,10 @@ def test_sample_and_agreement(tmp_path: Path) -> None:
     assert res["labelled"] == n - 1
     assert res["skipped"] == {"unlabelled_or_unsure": 1}
     assert 0 < res["kappa_all_verdicts"] < 1
-    conf = res["citeproof_not_found_confirmed"]
+    conf = res["citeproof_not_found_confirmed"]["x:a"]
     assert conf["k"] == conf["n"] - 1
+    needs_review = sum(k["citeproof_verdict"] == "needs_review" for k in keys.values())
+    assert res["kappa_all_verdicts_n"] <= res["labelled"] - needs_review + 1
 
 
 def test_report_counts_a_repeated_reference_once() -> None:
@@ -541,3 +543,30 @@ def test_report_counts_a_repeated_reference_once() -> None:
     s = cb.build_report(answers, checks, n_boot=10)["models"]["m"]
     assert s["references"] == 2 and s["references_repeated"] == 1
     assert s["verdicts"]["not_found"]["k"] == 1 and s["refs_per_answer_mean"] == 2
+
+
+def test_append_after_a_cut_off_line_keeps_the_new_row(tmp_path: Path) -> None:
+    f = tmp_path / "answers.jsonl"
+    f.write_text('{"a": 1}\n{"b": ')  # interrupted mid-write
+    cb.append_jsonl(f, {"c": 3})
+    assert cb.read_jsonl(f) == [{"a": 1}, {"c": 3}]
+
+
+def test_report_separates_empty_answers() -> None:
+    ref = {
+        "raw": "Smith J. A title. Lancet. 2020;1:2.",
+        "verdict": "not_found",
+        "sources_failed": [],
+    }
+    answers = [
+        {"model": "m", "prompt_id": "p1", "finish_reason": "stop", "answer": "Smith J..."},
+        {"model": "m", "prompt_id": "p2", "finish_reason": "length", "answer": ""},
+    ]
+    checks = [
+        {"model": "m", "prompt_id": "p1", "n_refs": 1, "refs": [ref]},
+        {"model": "m", "prompt_id": "p2", "n_refs": 0, "refs": []},
+    ]
+    s = cb.build_report(answers, checks, n_boot=10)["models"]["m"]
+    assert s["answers_empty"] == 1
+    assert s["answers_with_not_found"]["k"] == 1 and s["answers_with_not_found"]["n"] == 2
+    assert s["answers_with_not_found_among_citing"]["n"] == 1

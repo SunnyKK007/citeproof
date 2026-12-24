@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false  # the build runs third-party code; only publishing needs the token
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -40,7 +42,7 @@ jobs:
           CITEPROOF_MAILTO: ${{ secrets.CITEPROOF_MAILTO }}
           PUBMED_FILES: ${{ inputs.pubmed_files || '3' }}
         run: |
-          case "$PUBMED_FILES" in ''|*[!0-9]*) echo "pubmed_files must be a number"; exit 1;; esac
+          case "$PUBMED_FILES" in ''|*[!0-9]*|0*) echo "pubmed_files must be a number from 1"; exit 1;; esac
           citeproof-pipeline run --pubmed-files "$PUBMED_FILES"
       - name: Save lake
         if: success()

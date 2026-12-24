@@ -472,7 +472,7 @@ def check_grounding(
             continue
         text = _norm(q["text"])
         sent = _norm(evidence[i])
-        if len(text) < min(MIN_QUOTE, len(sent)):
+        if not text or len(text) < min(MIN_QUOTE, len(sent)):  # "" is in every sentence
             problems.append(f"quote from sentence {q['id']} too short to verify")
         elif text not in sent:
             problems.append(f"quote not found in sentence {q['id']}: {q['text'][:80]!r}")
@@ -503,6 +503,11 @@ def _wait(resp: httpx.Response, attempt: int) -> float:
     return float(min(MAX_WAIT, 2 ** (attempt + 1)))
 
 
+def _count(v: Any) -> int:
+    """Token count from a provider's usage block; a missing or malformed one counts as 0."""
+    return v if isinstance(v, int) and not isinstance(v, bool) else 0
+
+
 def _content(data: Any) -> str:
     if not isinstance(data, dict):
         raise JudgeError("reply body is not a JSON object", "bad_response")
@@ -513,6 +518,8 @@ def _content(data: Any) -> str:
         raise JudgeError("reply has no choices", "bad_response")
     choice = choices[0]
     msg = choice.get("message") or {}
+    if not isinstance(msg, dict):
+        raise JudgeError("reply message is not an object", "bad_response")
     if msg.get("refusal"):
         raise JudgeError(f"model refused: {str(msg['refusal'])[:200]}", "refusal")
     if choice.get("finish_reason") not in ("stop", None):
@@ -560,7 +567,7 @@ async def judge(
         label, idx0, quotes, reason = parse_reply(_content(data), len(evidence))
         grounded, problems = check_grounding(label, idx0, quotes, evidence)
         problems += [f"instruction-like text in {f}" for f in injection_flags(claim, evidence)]
-        usage = data.get("usage") or {}
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
         return Judgement(
             label,
             idx0,
@@ -570,7 +577,7 @@ async def judge(
             prompt_hash(cfg.model, cfg.variant()),
             grounded,
             problems,
-            int(usage.get("prompt_tokens", 0)),
-            int(usage.get("completion_tokens", 0)),
+            _count(usage.get("prompt_tokens")),
+            _count(usage.get("completion_tokens")),
         )
     raise JudgeError(f"gave up after {MAX_ATTEMPTS} attempts ({last})", "rate_limited")

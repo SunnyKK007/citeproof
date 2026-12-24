@@ -108,8 +108,9 @@ def silver_rw(path: Path, min_rows: int = 50_000) -> list[Check]:
     out.append(Check("silver", "retraction_watch: record_id unique", dup == 0, f"{dup} duplicates"))
     odd = _one(
         con,
-        f"SELECT list(DISTINCT nature) FROM {src} WHERE nature NOT IN "
-        "('Retraction', 'Expression of concern', 'Correction', 'Reinstatement')",
+        # NOT IN is NULL for a missing type, which would let those rows (dropped later) pass
+        f"SELECT list(DISTINCT coalesce(nature, '(missing)')) FROM {src} WHERE nature IS NULL "
+        "OR nature NOT IN ('Retraction', 'Expression of concern', 'Correction', 'Reinstatement')",
     )
     out.append(
         Check(

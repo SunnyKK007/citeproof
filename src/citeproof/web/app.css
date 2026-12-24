@@ -4,6 +4,7 @@
   --ink: #1c1917;
   --muted: #57534e;
   --line: #e7e5e4;
+  --field: #78716c; /* form field edges need 3:1 against the panel in both themes */
   --accent: #1d4ed8;
   --ok: #15803d;
   --ok-bg: #f0fdf4;
@@ -39,7 +40,7 @@ h1 { margin: 0 0 4px; font-size: 1.6rem; letter-spacing: -0.01em; }
 main { padding-top: 24px; padding-bottom: 24px; }
 label { display: block; font-weight: 600; margin: 12px 0 6px; font-size: 0.92rem; }
 textarea, input, select {
-  width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line);
+  width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--field);
   border-radius: 8px; background: var(--panel); color: var(--ink);
 }
 textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; }
@@ -51,6 +52,9 @@ button {
   background: var(--panel); color: var(--ink); cursor: pointer;
 }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) {
+  button.primary { color: #0c0a09; } /* white on the dark-mode blue is only 2.5:1 */
+}
 button:disabled { opacity: 0.6; cursor: progress; }
 .status { color: var(--muted); font-size: 0.9rem; }
 .summary { display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0 8px; }

@@ -338,3 +338,25 @@ async def test_one_bad_claim_does_not_stop_the_run(
     rows = cascade._load(cascade.judge_path("dev"))
     assert [(r["id"], r["status"]) for r in rows] == [("x", "ok"), ("y", "error"), ("z", "ok")]
     assert rows[1]["kind"] == "truncated"
+
+
+async def test_blank_quote_from_blank_sentence_is_not_grounded() -> None:
+    ok, problems = J.check_grounding("SUPPORTS", [0], [{"id": 1, "text": ""}], ["   "])
+    assert not ok and problems
+
+
+async def test_malformed_reply_shapes_are_judge_errors_or_zero_usage() -> None:
+    def text_message(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": "text", "finish_reason": "stop"}]})
+
+    with pytest.raises(J.JudgeError):
+        await run(text_message)
+
+    def null_usage(req: httpx.Request) -> httpx.Response:
+        r = reply(verdict())
+        body = json.loads(r.content)
+        body["usage"] = {"prompt_tokens": None, "completion_tokens": "60"}
+        return httpx.Response(200, json=body)
+
+    j = await run(null_usage)
+    assert (j.prompt_tokens, j.completion_tokens, j.trusted) == (0, 0, True)

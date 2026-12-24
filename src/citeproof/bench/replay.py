@@ -22,6 +22,7 @@ import argparse
 import asyncio
 import gzip
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -101,14 +102,10 @@ class _ReplayCache(Cache):
 async def _score(items: list[Item], http: HttpClient) -> dict[str, Any]:
     """Score the slice with live-source logic only: the offline retraction index differs
     between machines (and CI has none), so it is switched off for record and replay alike."""
-    import os
-
-    from .. import retractions
     from ..resolve import check_reference
 
     saved = os.environ.get("CITEPROOF_RETRACTION_INDEX")
     os.environ["CITEPROOF_RETRACTION_INDEX"] = str(Path("/nonexistent/retractions.sqlite"))
-    retractions.default_index.cache_clear()
     try:
         rows = [evaluate.row_for(it, await check_reference(http, it.raw)) for it in items]
     finally:
@@ -116,7 +113,6 @@ async def _score(items: list[Item], http: HttpClient) -> dict[str, Any]:
             os.environ.pop("CITEPROOF_RETRACTION_INDEX", None)
         else:
             os.environ["CITEPROOF_RETRACTION_INDEX"] = saved
-        retractions.default_index.cache_clear()
     return evaluate.metrics(rows)
 
 
@@ -172,11 +168,13 @@ async def replay() -> dict[str, float]:
     return headline(m)
 
 
-def regressions(now: dict[str, float], base: dict[str, float]) -> list[str]:
+def regressions(
+    now: dict[str, float], base: dict[str, float], tolerance: float = TOLERANCE
+) -> list[str]:
     out = []
     for k, better in GATED.items():
         delta = now[k] - base[k]
-        if (better == "up" and delta < -TOLERANCE) or (better == "down" and delta > TOLERANCE):
+        if (better == "up" and delta < -tolerance) or (better == "down" and delta > tolerance):
             out.append(f"{k}: {base[k]:.3f} -> {now[k]:.3f}")
     return out
 
@@ -197,7 +195,6 @@ async def live() -> dict[str, float]:
 
 
 def main() -> None:
-    global TOLERANCE
     p = argparse.ArgumentParser(prog="python -m citeproof.bench.replay")
     p.add_argument("cmd", choices=["record", "check", "live"])
     a = p.parse_args()
@@ -205,14 +202,11 @@ def main() -> None:
         print(json.dumps(asyncio.run(record()), indent=2))
         return
     base = json.loads(BASELINE.read_text())
-    if a.cmd == "live":
-        TOLERANCE = LIVE_TOLERANCE
-        now = asyncio.run(live())
-    else:
-        now = asyncio.run(replay())
+    live_run = a.cmd == "live"
+    now = asyncio.run(live() if live_run else replay())
     for k in GATED:
         print(f"{k:22s} baseline {base[k]:.3f}  now {now[k]:.3f}")
-    bad = regressions(now, base)
+    bad = regressions(now, base, LIVE_TOLERANCE if live_run else TOLERANCE)
     if bad:
         print("REGRESSION: " + "; ".join(bad))
         sys.exit(1)

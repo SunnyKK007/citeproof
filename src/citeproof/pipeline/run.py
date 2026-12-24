@@ -73,7 +73,7 @@ def run(
         log.info("silver  %s: %d notices", rw.name, n)
         _gate(quality.silver_rw(rw_out, lim.rw_min_rows), checks)
 
-        counts = gold.build(lake, export=False)
+        counts = gold.build(lake)
         log.info("gold    %s", counts)
         con = gold.connect(lake)
         try:

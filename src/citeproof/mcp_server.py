@@ -225,7 +225,9 @@ async def _review(claim: str, evidence: list[str]) -> dict[str, Any]:
             "model": j.model,
         }
     except JudgeError as e:
-        out = {"status": "error", "kind": e.kind, "error": str(e)}
+        # the provider's message can carry account details: log it, do not return it
+        log.warning("LLM reviewer failed (%s): %s", e.kind, e)
+        out = {"status": "error", "kind": e.kind}
     if tracing.enabled():
         events = tracing.judge_events(
             model=cfg.model,
@@ -354,9 +356,12 @@ async def check_claim(
             "needs_review": True,
         }
 
+    from .claims import LABELS
+    from .claims.cascade import routed
+
     pred = (await asyncio.to_thread(verifier.predict, [claim], [evidence]))[0]
     confidence = pred.probs[pred.label]
-    unsure = pred.label == "MISREPRESENTS" or confidence < REVIEW_TAU
+    unsure = routed([pred.probs[x] for x in LABELS], REVIEW_TAU)  # the benchmarked rule
 
     reviewer = await _review(claim, evidence) if review and unsure else None
     if reviewer is None:

@@ -24,7 +24,7 @@ from rapidfuzz import fuzz
 
 from .http import HttpClient
 from .models import CitationResult, FieldDiff, PaperRecord, ParsedReference, Verdict
-from .parse import parse_reference, split_references
+from .parse import _PARTICLES, parse_reference, split_references
 from .retractions import default_index
 from .sources import crossref, doiorg, europepmc, pubmed
 
@@ -88,7 +88,7 @@ def _norm(s: str | None) -> str:
         return ""
     s = html.unescape(s)
     s = re.sub(r"<[^>]+>", " ", s)  # Crossref titles carry <i>, <sup>, <mml:math>
-    s = "".join(_GREEK.get(ch, ch) for ch in s.lower())
+    s = "".join(f" {_GREEK[ch]} " if ch in _GREEK else ch for ch in s.lower())  # IL-1β = IL-1 beta
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
     for pat, rep in _SPELLING:
         s = re.sub(pat, rep, s)
@@ -114,7 +114,9 @@ def title_similarity(a: str | None, b: str | None) -> float:
     # A changed number or single-letter token ("type 1" vs "type 2", "vitamin D" vs "C")
     # is a different paper, however similar the characters are.
     critical = {
-        t for t in set(a.split()) ^ set(b.split()) if len(t) == 1 or any(c.isdigit() for c in t)
+        t
+        for t in set(a.split()) ^ set(b.split())
+        if t != "a" and (len(t) == 1 or any(c.isdigit() for c in t))  # a dropped article is not
     }
     if critical:
         sim = min(sim, STRONG_TITLE - 0.01)
@@ -137,29 +139,6 @@ def title_word_swap(a: str | None, b: str | None) -> tuple[str, str] | None:
     if only_a and only_b:
         return " ".join(only_a), " ".join(only_b)
     return None
-
-
-_PARTICLES = {
-    "van",
-    "von",
-    "der",
-    "den",
-    "de",
-    "del",
-    "della",
-    "di",
-    "da",
-    "du",
-    "dos",
-    "das",
-    "le",
-    "la",
-    "ten",
-    "ter",
-    "op",
-    "mc",
-    "mac",
-}
 
 
 def _surname_core(name: str) -> str:

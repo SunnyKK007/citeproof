@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import math
 import random
 import time
 from pathlib import Path
@@ -24,16 +23,7 @@ from ..http import HttpClient
 from ..pipeline.lake import Lake
 from ..retractions import RetractionIndex
 from ..sources import crossref, pubmed
-
-
-def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
-    if n == 0:
-        return (0.0, 0.0)
-    p = k / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return (max(0.0, c - h), min(1.0, c + h))
+from .evaluate import wilson
 
 
 def sample(lake: Lake, n: int, seed: int) -> list[dict[str, Any]]:

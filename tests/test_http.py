@@ -89,6 +89,13 @@ async def test_404_is_cached_and_errors_are_not(tmp_path: Path) -> None:
     await http.aclose()
 
 
+async def test_pubmed_error_body_is_a_failure_not_zero_hits() -> None:
+    http = client(lambda req: httpx.Response(200, json={"esearchresult": {"ERROR": "backend"}}))
+    with pytest.raises(UpstreamError):
+        await pubmed.search(http, "aspirin[ti]")
+    await http.aclose()
+
+
 async def test_identical_concurrent_requests_share_one_call() -> None:
     calls = 0
 
@@ -318,3 +325,17 @@ def test_redaction_keeps_numeric_log_args() -> None:
     assert _redactor.filter(rec)
     msg = rec.getMessage()
     assert "404" in msg and "SECRET" not in msg and "api_key=REDACTED" in msg
+
+
+async def test_malformed_pubmed_summary_fails_fast() -> None:
+    http = client(lambda req: httpx.Response(200, json={"result": ["not", "a", "dict"]}))
+    with pytest.raises(UpstreamError):
+        await asyncio.wait_for(pubmed.summaries(http, ["123"]), timeout=5)
+    await http.aclose()
+
+
+def test_corrupt_cache_row_is_a_miss(tmp_path: Path) -> None:
+    cache = Cache(str(tmp_path / "c.db"))
+    cache.put("k", {"a": 1})
+    cache.db.execute("UPDATE responses SET body='{broken' WHERE key='k'")
+    assert cache.get("k", 3600) is None

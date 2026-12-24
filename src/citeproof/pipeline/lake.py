@@ -73,19 +73,14 @@ class Lake:
 
 
 def sha256(path: Path) -> str:
-    h = hashlib.sha256()
     with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def md5(path: Path) -> str:
-    h = hashlib.md5()  # NCBI publishes MD5 sums; used for integrity, not security
+    # NCBI publishes MD5 sums; used for integrity, not security
     with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+        return hashlib.file_digest(f, "md5").hexdigest()
 
 
 def now() -> str:

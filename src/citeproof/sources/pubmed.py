@@ -13,7 +13,7 @@ import re
 import weakref
 from typing import Any
 
-from ..http import Cache, HttpClient
+from ..http import Cache, HttpClient, UpstreamError, default_body_ok
 from ..models import PaperRecord
 
 BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
@@ -154,6 +154,8 @@ class _SummaryBatcher:
                     f"{BASE}/esummary.fcgi", _params({"id": ",".join(chunk)}), use_cache=False
                 )
                 result = (body or {}).get("result") or {}
+                if not isinstance(result, dict):  # else every waiter hangs until the deadline
+                    raise UpstreamError("eutils.ncbi.nlm.nih.gov returned an unexpected summary")
             except Exception as exc:  # handed to every waiter
                 for p in chunk:
                     for f in waiting[p]:
@@ -186,6 +188,8 @@ async def search(http: HttpClient, term: str, retmax: int = 5) -> list[PaperReco
     body = await http.get_json(
         f"{BASE}/esearch.fcgi", _params({"term": term, "retmax": retmax, "sort": "relevance"})
     )
+    if not default_body_ok(body):  # HTTP 200 carrying a backend error is not "no hits"
+        raise UpstreamError("eutils.ncbi.nlm.nih.gov returned an error")
     pmids = ((body or {}).get("esearchresult") or {}).get("idlist") or []
     return await summaries(http, pmids)
 

@@ -15,7 +15,9 @@ from urllib.parse import unquote
 from .models import ParsedReference
 
 # allow < > ( ) inside DOIs (SICI DOIs); trailing junk is trimmed in _clean_doi.
-DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"]+)", re.IGNORECASE)
+DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"。，；：’”]+)", re.IGNORECASE)
+# soft hyphen and zero-width characters that copying from PDFs and chats leaves inside DOIs
+_INVISIBLE_RE = re.compile("[\u00ad\u200b-\u200d\ufeff]")
 PMID_RE = re.compile(r"\bPMID:?\s*(\d{1,9})\b", re.IGNORECASE)
 # links chat assistants add: pubmed.ncbi.nlm.nih.gov/12345/ and ncbi.nlm.nih.gov/pubmed/12345
 PUBMED_URL_RE = re.compile(r"\bncbi\.nlm\.nih\.gov/(?:pubmed/)?(\d{1,9})\b", re.IGNORECASE)
@@ -202,15 +204,19 @@ def _tables_to_lines(lines: list[str]) -> list[str]:
             for h in _cells(lines[i]):
                 low = re.sub(r"[*_]", "", h).lower()
                 hits = [lab for key, lab in _COLUMN_LABELS if key in low]
-                # "DOI / PMID" keeps both; the cell text says which is which
-                labels.append(hits[0] if len(hits) == 1 else None)
+                # "DOI / PMID": kept unlabelled ("Link"); the identifier regexes pick each out
+                ids_only = len(hits) > 1 and set(hits) <= {"DOI", "PMID"}
+                labels.append(hits[0] if len(hits) == 1 else "Link" if ids_only else None)
             labelled = "Title" in labels
             i += 2
             while i < len(lines) and lines[i].strip().startswith("|"):
                 cells = _cells(lines[i])
                 if labelled:
+                    # the columns already say what each cell is, so emphasis markers only mislead
                     row = "; ".join(
-                        f"{lab}: {c}" for lab, c in zip(labels, cells, strict=False) if lab and c
+                        f"{lab}: {c.replace('*', '').strip()}"
+                        for lab, c in zip(labels, cells, strict=False)
+                        if lab and c.replace("*", "").strip()
                     )
                 else:
                     row = ". ".join(c.rstrip(".") for c in cells if c and c != "#")
@@ -258,7 +264,7 @@ def split_references(text: str) -> list[str]:
     if current:
         blocks.append(current)
     refs = (re.sub(r"\s+", " ", _join_lines(b)).strip() for b in blocks)
-    return [r for r in refs if len(r) >= 15]
+    return [r for r in refs if len(r) >= 15 or PMID_RE.search(r) or DOI_RE.search(r)]
 
 
 def _first_author(raw: str) -> str | None:
@@ -369,14 +375,15 @@ def _title(raw: str) -> str | None:
 
 def _year(text: str, title: str | None) -> int | None:
     text = _strip_ids(text)
-    apa = APA_YEAR_RE.search(text)
-    if apa:
-        return int(apa.group(1))
     # Vancouver "2020;396(...)" / "2019 Mar;393" is the publication year; prefer it
-    # over years in group-author names ("GBD 2019 ... Collaborators") or titles.
+    # over years in group-author names ("GBD 2019 ... Collaborators") or titles,
+    # including a bracketed "(1948)" inside the title.
     v = re.search(r"\b((?:18|19|20)\d{2})(?:\s+[A-Z][a-z]{2}[^;:]{0,15})?\s*;\s*\d", text)
     if v:
         return int(v.group(1))
+    apa = APA_YEAR_RE.search(text)
+    if apa:
+        return int(apa.group(1))
     if title and title in text:  # ignore years that appear inside the title
         text = text.replace(title, " ")
     text = re.sub(r"\[cited[^\]]*\]|\b[Aa]ccessed\b[^.]*", " ", text)
@@ -398,8 +405,8 @@ def _markdown(raw: str) -> tuple[str, str | None]:
 _LABELLED_RE = re.compile(rf"(?:^|;\s*)({_FIELD_LABELS}):\s*", re.IGNORECASE)
 
 
-def _labelled(raw: str) -> str | None:
-    """'Authors: X; Title: Y; Journal: Z; Year: 2011; DOI: ...' -> 'X. Y. Z. 2011. DOI ...'"""
+def _labelled(raw: str) -> tuple[str, str] | None:
+    """'Authors: X; Title: Y; Journal: Z; Year: 2011; DOI: ...' -> ('X. Y. Z. 2011. DOI ...', Y)"""
     parts = _LABELLED_RE.split(raw)
     if len(parts) < 5 or parts[0].strip(" ;"):
         return None
@@ -426,7 +433,7 @@ def _labelled(raw: str) -> str | None:
     ):
         if fields.get(key):
             text += f" {prefix}{fields[key]}."
-    return text
+    return text, fields["title"].strip(" \"'“”‘’")
 
 
 def _title_like(span: str) -> bool:
@@ -440,12 +447,12 @@ def _title_like(span: str) -> bool:
 
 
 def parse_reference(raw: str) -> ParsedReference:
-    raw, bold_title = _markdown(re.sub(r"\s+", " ", raw).strip())
+    raw, bold_title = _markdown(re.sub(r"\s+", " ", _INVISIBLE_RE.sub("", raw)).strip())
     if bold_title and not _title_like(bold_title):
         bold_title = None
     labelled = _labelled(raw)
     if labelled:
-        raw, bold_title = labelled, None
+        raw, bold_title = labelled  # the Title field is the title
     doi_m = DOI_RE.search(raw)
     pmid_m = PMID_RE.search(raw) or PUBMED_URL_RE.search(raw)
     pmcid_m = PMCID_RE.search(raw)

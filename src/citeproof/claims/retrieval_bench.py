@@ -144,7 +144,7 @@ def verifier_f1(split: str, strategy: str, reranker: str | None = None) -> dict[
     import torch
 
     from . import LABELS
-    from .cascade import MODEL_DIR, _f1
+    from .cascade import MODEL_DIR, _argmax, _f1
     from .model import Verifier
 
     tag = strategy if reranker is None else f"{strategy}-{reranker}"
@@ -169,7 +169,7 @@ def verifier_f1(split: str, strategy: str, reranker: str | None = None) -> dict[
     loaded: list[dict[str, Any]] = [json.loads(x) for x in cache.read_text().splitlines()]
     gold = [LABELS.index(str(r["gold"])) for r in loaded]
     probs: list[list[float]] = [list(r["probs"]) for r in loaded]
-    pred = [max(range(len(LABELS)), key=pr.__getitem__) for pr in probs]
+    pred = [_argmax(pr) for pr in probs]
     f = _f1(gold, pred)
     return {
         "split": split,

@@ -45,13 +45,12 @@ from ..http import HttpClient, backoff
 from ..models import CitationResult, Verdict
 from ..parse import parse_reference, split_references
 from ..resolve import check_reference
-from .evaluate import wilson
+from .evaluate import append_jsonl, read_jsonl, wilson
 
 PROMPTS_PATH = Path("data/benchmark/prompts.jsonl")
 # Frozen hash of PROMPTS_PATH. Also recorded in docs/benchmark-protocol.md.
 PROMPTS_SHA256 = "06a953d21c63a008dd586a498469fa6ff44f7e6fb3ef6a46b931b436fdf261a2"
 RESULTS_DIR = Path("bench/results/chatbots")
-REPORT_PATH = Path("bench/results/chatbots.md")
 
 VERDICTS = [v.value for v in Verdict]
 FABRICATED = Verdict.NOT_FOUND.value
@@ -343,25 +342,6 @@ async def call_model(
 # --------------------------------------------------------------------------- JSONL cache
 
 
-def read_jsonl(path: Path) -> list[dict[str, Any]]:
-    if not path.exists():
-        return []
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            try:
-                rows.append(json.loads(line))
-            except json.JSONDecodeError:
-                continue  # a line cut short by an interrupted run; it will be redone
-    return rows
-
-
-def _append(path: Path, row: Mapping[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-
-
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -426,7 +406,7 @@ async def collect(
                     except ProviderError as exc:
                         async with lock:
                             counts["failed"] += 1
-                            _append(
+                            append_jsonl(
                                 errors_path,
                                 {
                                     "model": spec.label,
@@ -456,7 +436,7 @@ async def collect(
                         "extra": c.extra,
                     }
                     async with lock:
-                        _append(answers_path, row)
+                        append_jsonl(answers_path, row)
                         counts["new"] += 1
                         if counts["new"] % 25 == 0:
                             print(f"  {counts['new']} new answers", flush=True)
@@ -570,7 +550,7 @@ async def check(
             ],
         }
         async with lock:
-            _append(checks_path, row)
+            append_jsonl(checks_path, row)
             counts["checked"] += 1
             counts["references"] += len(refs)
             if counts["checked"] % 25 == 0:
@@ -679,13 +659,17 @@ def build_report(
         verdicts = Counter(r["verdict"] for r in refs)
         n_refs_list = [len(unique_refs(c)) for c in c_rows]
         fab = {
-            c["prompt_id"]: int(any(r["verdict"] == FABRICATED for r in c["refs"])) for c in c_rows
+            c["prompt_id"]: int(any(r["verdict"] == FABRICATED for r in unique_refs(c)))
+            for c in c_rows
         }
         fab_by_model[m] = fab
         problem = sum(
-            any(r["verdict"] in {"not_found", "wrong_metadata", "retracted"} for r in c["refs"])
+            any(
+                r["verdict"] in {"not_found", "wrong_metadata", "retracted"} for r in unique_refs(c)
+            )
             for c in c_rows
         )
+        with_refs = [c["prompt_id"] for c in c_rows if c["refs"]]
         in_tok = [a["input_tokens"] for a in a_rows if a.get("input_tokens") is not None]
         out_tok = [a["output_tokens"] for a in a_rows if a.get("output_tokens") is not None]
         lat = [a["latency_s"] for a in a_rows if a.get("latency_s") is not None]
@@ -695,6 +679,7 @@ def build_report(
             "answers_checked": len(c_rows),
             "answers_truncated": sum(a.get("finish_reason") in TRUNCATED for a in a_rows),
             "answers_without_references": sum(n == 0 for n in n_refs_list),
+            "answers_empty": sum(not (a.get("answer") or "").strip() for a in a_rows),
             "references": len(refs),
             "references_repeated": len(all_refs) - len(refs),
             "refs_per_answer_mean": statistics.fmean(n_refs_list) if n_refs_list else None,
@@ -702,6 +687,10 @@ def build_report(
             "verdicts": {v: _share(verdicts[v], len(refs)) for v in VERDICTS},
             "answers_with_not_found": _share(sum(fab.values()), len(c_rows)),
             "answers_with_any_problem": _share(problem, len(c_rows)),
+            # the same rate without answers that cited nothing (empty or cut off before any)
+            "answers_with_not_found_among_citing": _share(
+                sum(fab[p] for p in with_refs), len(with_refs)
+            ),
             "refs_with_upstream_failure": sum(bool(r["sources_failed"]) for r in refs),
             "input_tokens_total": sum(in_tok) if in_tok else None,
             "output_tokens_total": sum(out_tok) if out_tok else None,
@@ -773,15 +762,15 @@ def render_markdown(rep: dict[str, Any], prompts_sha256: str | None = None) -> s
     lines += [
         "## Answers",
         "",
-        "| Model | Answers | Checked | Truncated | No references | References | Repeats dropped | "
-        "Refs per answer (mean / median) | Upstream failures | Collected |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Model | Answers | Checked | Truncated | Empty | No references | References | "
+        "Repeats dropped | Refs per answer (mean / median) | Upstream failures | Collected |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for m, s in models.items():
         lines.append(
             f"| {m} | {s['answers']} | {s['answers_checked']} | {s['answers_truncated']} | "
-            f"{s['answers_without_references']} | {s['references']} | "
-            f"{s.get('references_repeated', 0)} | "
+            f"{s.get('answers_empty', 0)} | {s['answers_without_references']} | "
+            f"{s['references']} | {s.get('references_repeated', 0)} | "
             f"{_num(s['refs_per_answer_mean'])} / {_num(s['refs_per_answer_median'], '{:g}')} | "
             f"{s['refs_with_upstream_failure']} | "
             f"{s['first_timestamp'] or 'n/a'} to {s['last_timestamp'] or 'n/a'} |"
@@ -790,13 +779,15 @@ def render_markdown(rep: dict[str, Any], prompts_sha256: str | None = None) -> s
         "",
         "## Answers with at least one problem reference",
         "",
-        "| Model | Any reference not found | Any not found, wrong metadata or retracted |",
-        "|---|---|---|",
+        "| Model | Any reference not found | Any not found, wrong metadata or retracted | "
+        "Any not found, among answers that cite something |",
+        "|---|---|---|---|",
     ]
     for m, s in models.items():
         lines.append(
             f"| {m} | {_share_md(s['answers_with_not_found'])} | "
-            f"{_share_md(s['answers_with_any_problem'])} |"
+            f"{_share_md(s['answers_with_any_problem'])} | "
+            f"{_share_md(s['answers_with_not_found_among_citing'])} |"
         )
     lines += [
         "",
@@ -938,8 +929,9 @@ def agreement(annotated_csv: Path, key_csv: Path) -> dict[str, Any]:
     """Compare filled-in human labels with CiteProof's verdicts.
 
     Rows with an empty or 'unsure' label, or marked as not a reference, are left out (and
-    counted). Reports kappa on all verdicts, kappa on fabricated (not_found) versus the rest,
-    and how often a CiteProof not_found was confirmed by the annotator.
+    counted). Reports kappa on all verdicts (leaving out CiteProof's needs_review, which has no
+    human counterpart), kappa on fabricated (not_found) versus the rest, and, per model, how
+    often a CiteProof not_found was confirmed by the annotator.
     """
     with open(key_csv, newline="", encoding="utf-8") as fh:
         key = {r["sample_id"]: r for r in csv.DictReader(fh)}
@@ -958,18 +950,27 @@ def agreement(annotated_csv: Path, key_csv: Path) -> dict[str, Any]:
             continue
         if label not in HUMAN_LABELS:
             raise ValueError(f"{r['sample_id']}: unknown human_label {label!r}")
-        pairs.append((key[r["sample_id"]]["citeproof_verdict"], label))
+        k = key[r["sample_id"]]
+        pairs.append((k["citeproof_verdict"], label, k["model"]))
     out: dict[str, Any] = {"labelled": len(pairs), "skipped": dict(skipped)}
     if not pairs:
         return out
     cp, hu = [p[0] for p in pairs], [p[1] for p in pairs]
-    out["kappa_all_verdicts"] = cohen_kappa(cp, hu)
+    decided = [(c, h) for c, h, _ in pairs if c != "needs_review"]
+    out["kappa_all_verdicts"] = cohen_kappa([c for c, _ in decided], [h for _, h in decided])
+    out["kappa_all_verdicts_n"] = len(decided)
     out["kappa_not_found_vs_rest"] = cohen_kappa(
         [str(x == FABRICATED) for x in cp], [str(x == FABRICATED) for x in hu]
     )
-    nf = [h for c, h in pairs if c == FABRICATED]
-    out["citeproof_not_found_confirmed"] = _share(sum(h == FABRICATED for h in nf), len(nf))
-    out["confusion"] = {f"{c} -> {h}": n for (c, h), n in sorted(Counter(pairs).items())}
+    # per model: strata are sampled equally, so pooling would weight models unequally
+    out["citeproof_not_found_confirmed"] = {
+        m: _share(sum(h == FABRICATED for h in nf), len(nf))
+        for m in sorted({m for *_, m in pairs})
+        if (nf := [h for c, h, mm in pairs if mm == m and c == FABRICATED])
+    }
+    out["confusion"] = {
+        f"{c} -> {h}": n for (c, h), n in sorted(Counter((c, h) for c, h, _ in pairs).items())
+    }
     return out
 
 
@@ -1016,7 +1017,7 @@ def main(argv: list[str] | None = None) -> None:
     )
 
     r = sub.add_parser("report", help="write bench/results/chatbots.md and .json")
-    r.add_argument("--out", type=Path, default=REPORT_PATH)
+    r.add_argument("--out", type=Path, default=None, help="default: RESULTS_DIR/report.md")
     r.add_argument("--bootstrap", type=int, default=10000)
     r.add_argument("--seed", type=int, default=0)
 
@@ -1081,9 +1082,10 @@ def main(argv: list[str] | None = None) -> None:
         rep["prompts_file_sha256"] = sha
         rep["prompts_file_matches_frozen"] = sha == PROMPTS_SHA256
         md = render_markdown(rep, sha)
-        a.out.parent.mkdir(parents=True, exist_ok=True)
-        a.out.write_text(md, encoding="utf-8")
-        a.out.with_suffix(".json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
+        out = a.out or rd / "report.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(md, encoding="utf-8")
+        out.with_suffix(".json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
         print(md)
     elif a.cmd == "sample":
         out = a.out or rd / "sample.csv"

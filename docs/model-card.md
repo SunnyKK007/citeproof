@@ -181,7 +181,7 @@ At the chosen tau 0.50 (`claims-cascade.md`, `claims-cascade.json`):
 | Routed claims | 130 of 316 |
 | LLM tokens used | 177,706 |
 | Judge errors (no usable reply) | 0 of 130 |
-| Ungrounded verdicts (a quote not found in its sentence) | 5/130 = 4% (95% CI 2%-9%) |
+| Ungrounded verdicts (a quote missing, too short or not found in a cited sentence) | 5/130 = 4% (95% CI 2%-9%) |
 | Untrusted verdicts (any guardrail tripped) | 5/130 = 4% (95% CI 2%-9%) |
 | Inputs flagged for instruction-like text | 0 |
 | False SUPPORTS on non-supporting routed claims, verifier | 10/57 = 18% (95% CI 10%-29%) |
@@ -191,8 +191,8 @@ At the chosen tau 0.50 (`claims-cascade.md`, `claims-cascade.json`):
 What this shows:
 
 - **On dev, letting the judge replace the verifier's label makes macro-F1 worse** at every tau (0.524 guarded vs 0.546 alone at tau 0.50).
-- The judge is more lenient than the verifier: more false SUPPORTS.
-- Its value is as a reviewer: keeping only the claims where both agree (or that were never routed) gives 0.563 macro-F1 on 75% of dev claims, with the rest sent for human review.
+- The judge gave more false SUPPORTS than the verifier (16 vs 10 of 57); the intervals overlap and no paired test was run.
+- As a reviewer: keeping only the claims where both agree (or that were never routed) gives 0.563 macro-F1 on 75% of dev claims, with the rest sent for human review. The verifier alone, abstaining on its own least confident 25%, gets 0.549, so the judge adds about +0.014 on dev.
 Held-out test split, tau 0.50 (`claims-cascade.md`, `claims-cascade.json`, judge replies cached in `claims-citint-test-judge.jsonl`):
 
 | Metric | Value |
@@ -210,7 +210,7 @@ Held-out test split, tau 0.50 (`claims-cascade.md`, `claims-cascade.json`, judge
 | False SUPPORTS on non-supporting routed claims, LLM judge | 19/95 = 20% (95% CI 13%-29%) |
 | Judge evidence attribution vs gold sentences, precision / recall | 0.54 / 0.49 (n = 140) |
 
-On test, letting the judge replace the verifier's label changes macro-F1 by +0.005, which is within noise (no significance test was run). The pattern from dev holds: the judge is at least as lenient as the verifier, and the gain comes from abstaining when the two disagree (0.525 on 73% of test claims).
+On test, letting the judge replace the verifier's label changes macro-F1 by +0.005, which is within noise (no significance test was run). The judge again gave slightly more false SUPPORTS (19 vs 16 of 95, intervals overlapping). Abstaining when the two disagree gives 0.525 on 73% of test claims, but the verifier alone, abstaining on its own least confident 27%, already gets 0.519: the judge adds about +0.006, also within noise.
 
 - The shuffle and injection probes in `cascade.py` (`probe --kind shuffle|inject`) have no results in `bench/results/`; they have not been reported.
 
@@ -248,7 +248,7 @@ The cascade benchmark (`cascade.py`, `claims-cascade.md`) also evaluates a varia
 A judge verdict is trusted only if every check passes:
 
 1. **Structured output**: strict JSON schema in the request, then strict re-validation of types, ranges and required fields in code, since providers do not all enforce schemas.
-2. **Grounding**: SUPPORTS and MISREPRESENTS must cite evidence sentence ids and copy a verbatim quote of at least 20 characters from each. Code checks every quote really occurs in the cited sentence, after normalising whitespace, case and typographic dashes and quotes.
+2. **Grounding**: SUPPORTS and MISREPRESENTS must cite evidence sentence ids and copy a verbatim quote of at least 20 characters from each (or the whole sentence, when it is shorter; an empty quote never counts). Code checks every quote really occurs in the cited sentence, after normalising whitespace, case and typographic dashes and quotes.
 3. **Justification before verdict**: the schema orders evidence, quotes and reason before the label.
 4. **Prompt injection**: claim and evidence are treated as untrusted data. They are stripped of control and invisible characters, whitespace-normalised and sent as a JSON array. The system prompt says they are data. A regex detector, run on normalised copies that undo look-alike letters, leetspeak and spaced-out letters, flags instruction-like text; any flag makes the verdict untrusted.
 5. **Response integrity**: truncated (`finish_reason` not `stop`), refused, empty or malformed replies are errors, never verdicts. Rate limits are retried up to 8 times.
@@ -279,8 +279,8 @@ Both attack sets were written by the project author. This shows coverage of know
 - **Full-text mode is unbenchmarked.**
 - **Small and narrow training set**: 3,060 examples (`results.json`), English only, from two sources. Citation-Integrity's split is 70 / 10 / 20 reference articles for train / dev / test (upstream README in `data/raw/citint`), so the test set covers few distinct source papers.
 - **Single claim, single source, text only.** No tables, figures, supplements or multi-paper citations.
-- **The LLM judge is more lenient than the verifier**: 28% vs 18% false SUPPORTS on routed dev claims and 20% vs 17% on routed test claims (`claims-cascade.md`). Its output is advisory.
-- **The cascade barely moves test macro-F1** (0.493 vs 0.488 for the verifier alone); its benefit is selective abstention, not better labels.
+- **The LLM judge gave more false SUPPORTS than the verifier**: 28% vs 18% on routed dev claims and 20% vs 17% on routed test claims (`claims-cascade.md`), with overlapping intervals. Its output is advisory.
+- **The cascade barely moves test macro-F1** (0.493 vs 0.488 for the verifier alone). Abstaining on disagreement (0.525 on 73% of test) is only about +0.006 better than the verifier abstaining on its own low-confidence claims at the same coverage (0.519).
 - **No human-labelled evaluation of real CiteProof usage yet.** The project's own gold sets (G1, G4) were written by the author; a human-labelled set (G3) has not been built. All claim-verifier numbers come from public research datasets, not from claims made by CiteProof users or by chat assistants.
 - **Possible domain and publication biases**: training text is English-language biomedical literature (SciFact abstracts, Citation-Integrity articles). Performance on other languages, regions' journals, preprints or clinical guidelines has not been measured.
 

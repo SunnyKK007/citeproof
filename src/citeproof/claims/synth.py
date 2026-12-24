@@ -2,10 +2,11 @@
 
 For a SUPPORTS training example (SciFact train, Citation-Integrity train or HealthVer train;
 never dev or test), the teacher rewrites the claim with ONE named distortion so the same
-evidence no longer supports it. A second, independent call (the cascade judge from judge.py,
-which never sees the distortion or the original claim) then labels the (new claim, evidence)
-pair. Only pairs that this check does not call SUPPORTS are kept; kept items are labelled
-MISREPRESENTS. Teacher: openai/gpt-oss-120b on Groq by default (judge.Config).
+evidence no longer supports it. A second, separate call (the cascade judge from judge.py,
+which never sees the distortion or the original claim; by default the same model as the
+teacher) then labels the (new claim, evidence) pair. Only pairs that this check does not
+call SUPPORTS are kept; kept items are labelled MISREPRESENTS. Teacher: openai/gpt-oss-120b
+on Groq by default (judge.Config).
 
     python -m citeproof.claims.synth --limit 20          # pilot: at most 20 source examples
     python -m citeproof.claims.synth --limit 2000        # resumes; already-done items skipped
@@ -31,7 +32,6 @@ import argparse
 import asyncio
 import hashlib
 import json
-import re
 import time
 from collections import deque
 from collections.abc import Callable, Iterable
@@ -42,6 +42,7 @@ from typing import Any
 import httpx
 
 from . import judge as J
+from .datasets import _norm
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "data" / "synthetic" / "hard_negatives.jsonl"
@@ -245,10 +246,6 @@ def user_message(claim: str, evidence: list[str], distortion: str) -> str:
     )
 
 
-def _norm(s: str) -> str:
-    return re.sub(r"\W+", " ", s.lower()).strip()
-
-
 def validate_rewrite(original: str, data: Any) -> str:
     if not isinstance(data, dict) or not isinstance(data.get("claim"), str):
         raise J.JudgeError("rewrite reply has no 'claim' string")
@@ -297,10 +294,11 @@ async def rewrite(
             data = resp.json()
         except ValueError as e:
             raise J.JudgeError("reply body is not JSON", "bad_response") from e
-        usage = data.get("usage") or {} if isinstance(data, dict) else {}
+        usage = data.get("usage") if isinstance(data, dict) else None
+        usage = usage if isinstance(usage, dict) else {}
         tokens = {
-            "prompt_tokens": int(usage.get("prompt_tokens", 0)),
-            "completion_tokens": int(usage.get("completion_tokens", 0)),
+            "prompt_tokens": J._count(usage.get("prompt_tokens")),
+            "completion_tokens": J._count(usage.get("completion_tokens")),
         }
         objs = J._objects(J._content(data))
         if not objs:
@@ -312,7 +310,7 @@ async def rewrite(
 
 
 def decide(check_label: str) -> bool:
-    """Keep the pair unless the independent check says the evidence supports it."""
+    """Keep the pair unless the separate check says the evidence supports it."""
     return check_label != "SUPPORTS"
 
 

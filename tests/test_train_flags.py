@@ -133,3 +133,10 @@ def test_synthetic_skips_a_truncated_line(tmp_path: Path) -> None:
     p = tmp_path / "s.jsonl"
     p.write_text(json.dumps(synth_row("a")) + "\n" + '{"id": "b", "sta')
     assert [e.id for e in train.load_synthetic(p)] == ["a"]
+
+
+def test_synthetic_refuses_hybrid_evidence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(datasets, "RETRIEVAL", "hybrid")
+    p = write(tmp_path / "s.jsonl", [synth_row("a")])
+    with pytest.raises(ValueError, match="bm25"):
+        train.load_synthetic(p)

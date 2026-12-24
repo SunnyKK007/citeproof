@@ -164,7 +164,6 @@ def test_truncated_download_fails_the_gate(lake: Lake) -> None:
 def test_checker_uses_the_index(lake: Lake, monkeypatch: pytest.MonkeyPatch) -> None:
     run(lake, pubmed_files=2, download=False, limits=TINY)
     monkeypatch.setenv("CITEPROOF_RETRACTION_INDEX", str(lake.index_db))
-    retractions.default_index.cache_clear()
     rec = PaperRecord(source="crossref", title="Paper R1", doi="10.1000/r1")
     clean = PaperRecord(source="crossref", title="Fine", doi="10.1000/fine")
     out = apply_retraction_index([rec, clean])
@@ -220,8 +219,24 @@ def test_corrupt_index_is_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     bad = tmp_path / "retractions.sqlite"
     bad.write_bytes(b"<html>not a database</html>" * 100)
     monkeypatch.setattr(retractions, "candidates", lambda: [bad])
-    retractions.default_index.cache_clear()
-    try:
-        assert retractions.default_index() is None
-    finally:
-        retractions.default_index.cache_clear()
+    assert retractions.default_index() is None
+
+
+def test_pubmed_files_must_be_positive() -> None:
+    from citeproof.pipeline.__main__ import main
+
+    with pytest.raises(SystemExit):
+        main(["run", "--pubmed-files", "0"])
+
+
+def test_missing_notice_type_fails_the_gate(tmp_path: Path) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from citeproof.pipeline.silver import RW_SCHEMA
+
+    rows = [{"record_id": 1, "nature": "Retraction"}, {"record_id": 2, "nature": None}]
+    f = tmp_path / "rw.parquet"
+    pq.write_table(pa.Table.from_pylist(rows, schema=RW_SCHEMA), f)
+    check = next(c for c in quality.silver_rw(f, min_rows=1) if "notice types" in c.name)
+    assert not check.passed and "(missing)" in check.detail

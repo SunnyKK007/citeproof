@@ -1,7 +1,8 @@
 """Command line: `citeproof refs.txt`, or pipe a reference list on stdin.
 
 Exit codes: 0 all references verified or merely need a look, 1 at least one reference is
-not found, retracted or has wrong details, 2 usage or input error.
+not found, retracted or has wrong details, 2 usage or input error, 3 nothing wrong found
+but a source could not be reached, so the check is incomplete.
 """
 
 from __future__ import annotations
@@ -85,7 +86,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(render(results))
     bad = {Verdict.NOT_FOUND, Verdict.RETRACTED, Verdict.WRONG_METADATA}
-    return 1 if any(r.verdict in bad for r in results) else 0
+    if any(r.verdict in bad for r in results):
+        return 1
+    return 3 if any(r.sources_failed for r in results) else 0
 
 
 if __name__ == "__main__":

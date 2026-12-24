@@ -94,12 +94,16 @@ class RetractionIndex:
         return {k: json.loads(v) for k, v in self._db.execute("SELECT k, v FROM meta")}
 
 
-@lru_cache(maxsize=1)
 def default_index() -> RetractionIndex | None:
-    for p in candidates():
-        if p.exists():
-            try:
-                return RetractionIndex(p)
-            except sqlite3.Error as e:  # truncated download, wrong file: try the next one
-                log.warning("ignoring unreadable retraction index %s: %s", p, e)
+    # keyed on path and mtime, so a refreshed or newly installed index is picked up
+    return _open(tuple((str(p), p.stat().st_mtime_ns) for p in candidates() if p.exists()))
+
+
+@lru_cache(maxsize=2)
+def _open(found: tuple[tuple[str, int], ...]) -> RetractionIndex | None:
+    for p, _ in found:
+        try:
+            return RetractionIndex(Path(p))
+        except sqlite3.Error as e:  # truncated download, wrong file: try the next one
+            log.warning("ignoring unreadable retraction index %s: %s", p, e)
     return None

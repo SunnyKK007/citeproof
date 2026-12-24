@@ -141,9 +141,9 @@ $("refs-form").addEventListener("submit", async (ev) => {
     const results = await postJSON("/v1/check", { text });
     summary(results);
     results.forEach((r, i) => out.append(referenceCard(r, i)));
-    $("refs-status").textContent = "";
+    $("refs-status").textContent = `Done: ${results.length} references checked.`;
   } catch (e) {
-    $("refs-status").textContent = "";
+    $("refs-status").textContent = "Could not check the list.";
     out.replaceChildren(el("p", { class: "error" }, `Could not check: ${e.message}`));
   } finally {
     $("refs-go").disabled = false;
@@ -204,9 +204,9 @@ $("claim-form").addEventListener("submit", async (ev) => {
   out.replaceChildren();
   try {
     out.append(claimCard(await postJSON("/v1/claim", body)));
-    $("claim-status").textContent = "";
+    $("claim-status").textContent = "Done: the result is below.";
   } catch (e) {
-    $("claim-status").textContent = "";
+    $("claim-status").textContent = "Could not check the claim.";
     out.replaceChildren(el("p", { class: "error" }, `Could not check: ${e.message}`));
   } finally {
     $("claim-go").disabled = false;

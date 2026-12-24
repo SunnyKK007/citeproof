@@ -22,6 +22,7 @@ import json
 import math
 import time
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,30 @@ from ..resolve import check_reference
 from .gold import Item
 
 CLASSES = ["exact", "minor", "major", "retracted"]
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            try:
+                rows.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue  # a line cut short by an interrupted run; it will be redone
+    return rows
+
+
+def append_jsonl(path: Path, row: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a+b") as fh:
+        fh.seek(0, 2)
+        if fh.tell():  # a run cut off mid-line must not glue the next row onto it
+            fh.seek(-1, 2)
+            if fh.read(1) != b"\n":
+                fh.write(b"\n")
+        fh.write((json.dumps(row, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
 def predicted_class(res: CitationResult) -> str:
@@ -82,12 +107,7 @@ async def run(
     """Check every item; write one JSON line per item (resumable: done ids are skipped)."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    done = {}
-    if out.exists():
-        for line in out.read_text().splitlines():
-            if line.strip():
-                row = json.loads(line)
-                done[row["id"]] = row
+    done = {row["id"]: row for row in read_jsonl(out)}
     todo = [it for it in items if it.id not in done]
     own = http is None
     client = http or HttpClient()
@@ -105,8 +125,7 @@ async def run(
                 "requests_seen": client.requests - before,
             }
             async with lock:
-                with open(out, "a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                append_jsonl(out, row)
                 done[it.id] = row
                 if len(done) % 25 == 0:
                     print(f"  {len(done)}/{len(items)} checked", flush=True)

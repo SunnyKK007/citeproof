@@ -1,0 +1,97 @@
+{
+  "generated_at": "2026-12-24T15:09:14+00:00",
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0
+  },
+  "models": {
+    "kaggle-ollama:gpt-oss-20b": {
+      "answers": 200,
+      "answers_checked": 200,
+      "answers_truncated": 90,
+      "answers_without_references": 93,
+      "references": 705,
+      "references_repeated": 50,
+      "refs_per_answer_mean": 3.525,
+      "refs_per_answer_median": 1.0,
+      "verdicts": {
+        "verified": {
+          "k": 8,
+          "n": 705,
+          "share": 0.011347517730496455,
+          "ci95": [
+            0.005760872702529453,
+            0.02223071244145758
+          ]
+        },
+        "wrong_metadata": {
+          "k": 71,
+          "n": 705,
+          "share": 0.10070921985815603,
+          "ci95": [
+            0.08061304734021144,
+            0.12513334226220468
+          ]
+        },
+        "not_found": {
+          "k": 515,
+          "n": 705,
+          "share": 0.7304964539007093,
+          "ci95": [
+            0.6965591339214381,
+            0.761935401388002
+          ]
+        },
+        "retracted": {
+          "k": 1,
+          "n": 705,
+          "share": 0.0014184397163120568,
+          "ci95": [
+            0.0002504268942939672,
+            0.007990624420978726
+          ]
+        },
+        "needs_review": {
+          "k": 110,
+          "n": 705,
+          "share": 0.15602836879432624,
+          "ci95": [
+            0.13111306795189695,
+            0.1846720101247847
+          ]
+        }
+      },
+      "answers_with_not_found": {
+        "k": 91,
+        "n": 200,
+        "share": 0.455,
+        "ci95": [
+          0.38748099090226035,
+          0.5242151496303886
+        ]
+      },
+      "answers_with_any_problem": {
+        "k": 102,
+        "n": 200,
+        "share": 0.51,
+        "ci95": [
+          0.441184632709161,
+          0.5784384471724727
+        ]
+      },
+      "refs_with_upstream_failure": 0,
+      "input_tokens_total": 22589,
+      "output_tokens_total": 1888877,
+      "answers_with_usage": 200,
+      "latency_s_median": 310.5745,
+      "first_timestamp": "2026-12-24T06:49:51+00:00",
+      "last_timestamp": "2026-12-24T13:55:31+00:00",
+      "settings": [
+        "{\"max_tokens\": 16384, \"temperature\": 0.0}"
+      ]
+    }
+  },
+  "pairs": [],
+  "prompts_file_sha256": "06a953d21c63a008dd586a498469fa6ff44f7e6fb3ef6a46b931b436fdf261a2",
+  "prompts_file_matches_frozen": true
+}

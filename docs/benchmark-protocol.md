@@ -77,6 +77,16 @@ error messages are redacted before they are logged.
 The run is resumable: a (model, prompt) pair already in `answers.jsonl` is never sent again.
 Record the date range of collection (the report prints first and last timestamps per model).
 
+### Self-hosted run: gpt-oss-20b
+
+On Groq's free tier gpt-oss-20b is capped at 8,000 tokens a minute, so it could only be given
+7,000 output tokens, and its reasoning used them up before most answers were written. It was
+re-run with `kaggle/citeproof_bench_gpt_oss_20b.ipynb` on a Kaggle T4 GPU through Ollama
+(model digest and Ollama version stored in `extra`), with the same prompts, temperature 0 and
+default reasoning, and 16,384 output tokens. The rows are labelled
+`kaggle-ollama:gpt-oss-20b`. Because the runtime and token limit differ from the Groq runs,
+these results are reported separately and left out of the paired comparisons.
+
 ## 3. Reference extraction and checking
 
 ```bash

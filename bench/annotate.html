@@ -3,184 +3,244 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CiteProof - reference labelling</title>
+<title>CiteProof Annotation Console</title>
 <script>document.documentElement.dataset.theme = localStorage.getItem("citeproof-theme") || "light";</script>
 <style>
   :root {
-    --bg:#f4f6fb; --glass:rgba(255,255,255,.72); --glass-2:rgba(255,255,255,.9); --ink:#0f172a; --mute:#556072;
-    --line:rgba(15,23,42,.1); --acc:#4f46e5; --acc-2:#0891b2; --grid:rgba(79,70,229,.06); --shadow:0 10px 40px -12px rgba(30,41,59,.22);
-    --blob-1:#a5b4fc; --blob-2:#67e8f9; --blob-3:#f0abfc; --on-ink:#fff;
-    --c-verified:#047857; --c-wrong_metadata:#b45309; --c-not_found:#be123c; --c-retracted:#7e22ce; --c-unsure:#475569; --c-no:#334155;
+    --bg:#f5f7fb; --panel:rgba(255,255,255,.78); --solid:#fff; --ink:#0b1220; --mute:#526075; --faint:#8a95a8;
+    --line:rgba(11,18,32,.09); --acc:#4338ca; --acc-2:#0e7490; --grid:rgba(67,56,202,.05); --shadow:0 1px 2px rgba(11,18,32,.05), 0 12px 32px -16px rgba(11,18,32,.22);
+    --blob-1:#c7d2fe; --blob-2:#a5f3fc; --on:#fff;
+    --c-verified:#047857; --c-wrong_metadata:#b45309; --c-not_found:#be123c; --c-retracted:#7e22ce; --c-unsure:#475569; --c-no:#334155; --c-open:#cbd5e1;
   }
   [data-theme="dark"] {
-    --bg:#060a14; --glass:rgba(17,24,39,.62); --glass-2:rgba(17,24,39,.85); --ink:#e6ebf5; --mute:#9aa4b8;
-    --line:rgba(148,163,184,.16); --acc:#818cf8; --acc-2:#22d3ee; --grid:rgba(129,140,248,.07); --shadow:0 10px 40px -12px rgba(0,0,0,.7);
-    --blob-1:#3730a3; --blob-2:#155e75; --blob-3:#701a75; --on-ink:#060a14;
-    --c-verified:#34d399; --c-wrong_metadata:#fbbf24; --c-not_found:#fb7185; --c-retracted:#c084fc; --c-unsure:#94a3b8; --c-no:#cbd5e1;
+    --bg:#070b14; --panel:rgba(15,21,35,.72); --solid:#0f1523; --ink:#e7ecf5; --mute:#9aa5b9; --faint:#6b7588;
+    --line:rgba(148,163,184,.14); --acc:#a5b4fc; --acc-2:#67e8f9; --grid:rgba(165,180,252,.05); --shadow:0 1px 2px rgba(0,0,0,.4), 0 16px 40px -16px rgba(0,0,0,.8);
+    --blob-1:#312e81; --blob-2:#164e63; --on:#070b14;
+    --c-verified:#34d399; --c-wrong_metadata:#fbbf24; --c-not_found:#fb7185; --c-retracted:#d8b4fe; --c-unsure:#94a3b8; --c-no:#cbd5e1; --c-open:#273248;
   }
   * { box-sizing:border-box; }
-  html, body { min-height:100%; }
-  body { margin:0; font:15px/1.55 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); transition:background .5s, color .5s; overflow-x:hidden; }
+  body { margin:0; font:14.5px/1.55 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); transition:background .4s, color .4s; -webkit-font-smoothing:antialiased; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
-  /* Background: drifting aurora blobs over a faint grid */
-  .aurora { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
-  .aurora::after { content:""; position:absolute; inset:0; background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size:44px 44px; mask-image:radial-gradient(ellipse at 50% 30%, #000 30%, transparent 75%); }
-  .aurora i { position:absolute; width:46vmax; height:46vmax; border-radius:50%; filter:blur(80px); opacity:.55; animation:drift 26s ease-in-out infinite alternate; }
-  .aurora i:nth-child(1) { background:var(--blob-1); top:-18vmax; left:-10vmax; }
-  .aurora i:nth-child(2) { background:var(--blob-2); bottom:-20vmax; right:-12vmax; animation-duration:32s; animation-delay:-8s; }
-  .aurora i:nth-child(3) { background:var(--blob-3); top:30%; left:45%; width:30vmax; height:30vmax; opacity:.35; animation-duration:38s; animation-delay:-16s; }
-  @keyframes drift { 0% { transform:translate(0,0) scale(1); } 50% { transform:translate(8vmax,6vmax) scale(1.12); } 100% { transform:translate(-6vmax,10vmax) scale(.94); } }
+  .backdrop { position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden; }
+  .backdrop::after { content:""; position:absolute; inset:0; background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size:48px 48px; mask-image:radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%); }
+  .backdrop i { position:absolute; width:52vmax; height:52vmax; border-radius:50%; filter:blur(90px); opacity:.5; animation:drift 30s ease-in-out infinite alternate; }
+  .backdrop i:first-child { background:var(--blob-1); top:-26vmax; left:-14vmax; }
+  .backdrop i:last-child { background:var(--blob-2); bottom:-30vmax; right:-16vmax; animation-delay:-12s; }
+  @keyframes drift { to { transform:translate(7vmax, 5vmax) scale(1.1); } }
 
   /* Header */
-  header { position:sticky; top:12px; z-index:5; margin:12px auto 0; max-width:1040px; width:calc(100% - 24px); padding:10px 14px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;
-    background:var(--glass); backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); }
-  .brand { display:flex; align-items:center; gap:10px; margin-right:6px; }
-  .logo { width:32px; height:32px; border-radius:10px; background:conic-gradient(from 0deg, var(--acc), var(--acc-2), var(--blob-3), var(--acc)); animation:spin 9s linear infinite; position:relative; }
-  .logo::after { content:"C"; position:absolute; inset:3px; border-radius:8px; background:var(--glass-2); display:grid; place-items:center; font-weight:800; font-size:15px; color:var(--acc); animation:spin 9s linear infinite reverse; }
-  @keyframes spin { to { transform:rotate(360deg); } }
-  .brand h1 { font-size:15px; margin:0; letter-spacing:.2px; }
-  .brand small { display:block; font-size:11px; color:var(--mute); letter-spacing:1.4px; text-transform:uppercase; }
-  .progress { flex:1; min-width:160px; display:flex; flex-direction:column; gap:4px; }
-  .progress .meta { display:flex; justify-content:space-between; font-size:12px; color:var(--mute); }
-  .bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; position:relative; }
-  .bar i { display:block; height:100%; width:0; border-radius:99px; background:linear-gradient(90deg, var(--acc), var(--acc-2)); transition:width .6s cubic-bezier(.2,.8,.2,1); position:relative; overflow:hidden; }
-  .bar i::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform:translateX(-100%); animation:shimmer 2.4s ease-in-out infinite; }
-  @keyframes shimmer { to { transform:translateX(100%); } }
-  .tools { display:flex; gap:6px; flex-wrap:wrap; }
+  header { position:sticky; top:0; z-index:10; backdrop-filter:blur(16px) saturate(1.5); -webkit-backdrop-filter:blur(16px) saturate(1.5); background:var(--panel); border-bottom:1px solid var(--line); }
+  .hwrap { max-width:1240px; margin:0 auto; padding:10px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:10px; }
+  .mark { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; color:#fff; font-weight:700; font-size:14px; background:linear-gradient(135deg, #4338ca, #0e7490); box-shadow:0 6px 16px -6px #4338ca; position:relative; overflow:hidden; }
+  .mark::after { content:""; position:absolute; inset:0; background:linear-gradient(120deg, transparent 30%, rgba(255,255,255,.5), transparent 70%); transform:translateX(-120%); animation:sweep 4.5s ease-in-out infinite; }
+  @keyframes sweep { 60%, 100% { transform:translateX(120%); } }
+  .brand b { font-size:14.5px; letter-spacing:.1px; }
+  .brand span { color:var(--faint); margin:0 2px; }
+  .brand em { font-style:normal; color:var(--mute); font-size:14px; }
+  .hprog { flex:1; min-width:180px; max-width:420px; margin-left:auto; }
+  .hprog .meta { display:flex; justify-content:space-between; font-size:12px; color:var(--mute); margin-bottom:5px; font-variant-numeric:tabular-nums; }
+  .bar { height:6px; border-radius:99px; background:var(--line); overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; border-radius:inherit; background:linear-gradient(90deg, var(--acc), var(--acc-2)); transition:width .6s cubic-bezier(.2,.8,.2,1); position:relative; overflow:hidden; }
+  .bar i::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent); animation:sweep 2.6s ease-in-out infinite; transform:translateX(-120%); }
+  .actions { display:flex; gap:8px; align-items:center; }
 
-  button, label.btn { font:inherit; font-size:14px; border:1px solid var(--line); background:var(--glass-2); color:var(--ink); border-radius:11px; padding:7px 12px; cursor:pointer;
-    transition:transform .15s, border-color .2s, box-shadow .2s, background .2s, color .2s; display:inline-flex; align-items:center; gap:7px; }
-  button:hover:not(:disabled), label.btn:hover { border-color:var(--acc); box-shadow:0 0 0 4px color-mix(in srgb, var(--acc) 14%, transparent); transform:translateY(-1px); }
-  button:active:not(:disabled) { transform:translateY(0) scale(.97); }
-  button:disabled { opacity:.4; cursor:default; }
-  :focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
-  label.btn:focus-within { outline:2px solid var(--acc); outline-offset:2px; }
-  .primary { background:linear-gradient(135deg, var(--acc), var(--acc-2)) !important; color:#fff !important; border-color:transparent !important; }
-  [data-theme="dark"] .primary { color:#060a14 !important; }
-  .primary.ready { animation:glow 1.8s ease-in-out infinite; }
-  @keyframes glow { 50% { box-shadow:0 0 0 6px color-mix(in srgb, var(--acc-2) 30%, transparent), 0 0 30px color-mix(in srgb, var(--acc) 60%, transparent); } }
-  .icon { width:36px; height:36px; padding:0; justify-content:center; }
-  .icon svg { width:18px; height:18px; transition:transform .5s cubic-bezier(.2,.8,.2,1); }
-  .icon:hover svg { transform:rotate(40deg); }
+  button, .btn { font:inherit; font-size:13.5px; font-weight:500; color:var(--ink); background:var(--solid); border:1px solid var(--line); border-radius:10px; padding:7px 12px; cursor:pointer; display:inline-flex; align-items:center; gap:7px; transition:border-color .2s, box-shadow .2s, transform .12s, background .2s, color .2s; }
+  button:hover:not(:disabled), .btn:hover { border-color:color-mix(in srgb, var(--acc) 55%, transparent); box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 12%, transparent); }
+  button:active:not(:disabled) { transform:scale(.98); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  :focus-visible, .btn:focus-within { outline:2px solid var(--acc); outline-offset:2px; }
+  .primary { background:var(--ink); color:var(--bg); border-color:transparent; }
+  .primary:hover:not(:disabled) { box-shadow:0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent); }
+  .primary.ready { background:linear-gradient(135deg, #4338ca, #0e7490); color:#fff; animation:pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 6px color-mix(in srgb, #4338ca 25%, transparent); } }
+  .icon { width:34px; height:34px; padding:0; justify-content:center; }
+  .icon svg { width:17px; height:17px; }
+  kbd { font:500 11px ui-monospace, SFMono-Regular, Menlo, monospace; color:var(--mute); background:var(--bg); border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:0 5px; min-width:18px; text-align:center; display:inline-block; }
 
-  main { max-width:1040px; margin:22px auto 60px; padding:0 12px; display:grid; gap:18px; }
-  .card { background:var(--glass); backdrop-filter:blur(16px) saturate(1.3); -webkit-backdrop-filter:blur(16px) saturate(1.3); border:1px solid var(--line); border-radius:22px; padding:22px 24px; box-shadow:var(--shadow); position:relative; }
-  .card.glow::before { content:""; position:absolute; inset:-1px; border-radius:inherit; padding:1px; pointer-events:none;
-    background:linear-gradient(135deg, color-mix(in srgb, var(--acc) 70%, transparent), transparent 40%, transparent 60%, color-mix(in srgb, var(--acc-2) 70%, transparent));
-    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+  /* Layout */
+  main { max-width:1240px; margin:0 auto; padding:24px 20px 64px; display:grid; grid-template-columns:minmax(0, 1fr) 340px; gap:20px; align-items:start; }
+  @media (max-width:980px) { main { grid-template-columns:1fr; } aside { position:static !important; } }
+  .panel { background:var(--panel); backdrop-filter:blur(14px) saturate(1.3); -webkit-backdrop-filter:blur(14px) saturate(1.3); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); }
+  .pad { padding:20px 22px; }
+  aside { position:sticky; top:76px; display:grid; gap:16px; }
+  h2.t { font-size:11.5px; font-weight:600; letter-spacing:1.2px; text-transform:uppercase; color:var(--mute); margin:0 0 12px; }
 
-  /* Stats chips */
-  .stats { display:flex; gap:8px; flex-wrap:wrap; }
-  .chip { font-size:12px; padding:5px 10px 5px 8px; border-radius:99px; background:var(--glass); border:1px solid var(--line); display:inline-flex; align-items:center; gap:7px; backdrop-filter:blur(10px); }
-  .chip b { font-variant-numeric:tabular-nums; }
-  .dot { width:8px; height:8px; border-radius:50%; background:var(--c); box-shadow:0 0 10px var(--c); }
+  /* Item */
+  .ihead { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 22px; border-bottom:1px solid var(--line); }
+  .ihead .num { font-size:13px; color:var(--mute); font-variant-numeric:tabular-nums; }
+  .ihead .num b { color:var(--ink); font-size:15px; }
+  .ihead code { font:12px ui-monospace, Menlo, monospace; color:var(--faint); margin-left:10px; }
+  .pill { font-size:12px; font-weight:500; padding:3px 10px; border-radius:99px; color:var(--c); background:color-mix(in srgb, var(--c) 11%, transparent); border:1px solid color-mix(in srgb, var(--c) 35%, transparent); display:inline-flex; align-items:center; gap:6px; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--c); flex:none; }
+  .ref { font:14px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; white-space:pre-wrap; word-break:break-word; margin:0; padding:18px 20px; background:var(--solid); border:1px solid var(--line); border-radius:12px; position:relative; }
+  .ref::before { content:""; position:absolute; left:-1px; top:14px; bottom:14px; width:3px; border-radius:3px; background:linear-gradient(var(--acc), var(--acc-2)); }
+  .search { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:12px; }
+  .search span { font-size:12.5px; color:var(--mute); margin-right:4px; }
+  .search a { font-size:12.5px; font-weight:500; color:var(--ink); text-decoration:none; padding:4px 10px; border-radius:8px; border:1px solid var(--line); background:var(--solid); transition:border-color .2s, color .2s; }
+  .search a:hover { border-color:var(--acc); color:var(--acc); }
+  .search a.id { border-style:dashed; }
+  .step { margin-top:22px; }
+  .step h3 { font-size:13px; font-weight:600; margin:0 0 10px; display:flex; align-items:center; gap:8px; }
+  .step h3 i { font-style:normal; width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:11px; color:var(--acc); background:color-mix(in srgb, var(--acc) 12%, transparent); }
+  .seg { display:inline-flex; padding:3px; border-radius:11px; background:var(--bg); border:1px solid var(--line); gap:3px; }
+  .seg button { border:0; background:transparent; border-radius:8px; }
+  .seg button.on { background:color-mix(in srgb, var(--acc) 16%, var(--solid)); color:var(--acc); box-shadow:0 0 0 1px color-mix(in srgb, var(--acc) 40%, transparent); }
+  .seg button:hover:not(.on) { box-shadow:none; color:var(--acc); }
+  .verdicts { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; }
+  .v { flex-direction:column; align-items:stretch; gap:3px; text-align:left; padding:11px 13px; border-radius:12px; position:relative; overflow:hidden; }
+  .v .row { display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:600; }
+  .v .row span { display:flex; align-items:center; gap:8px; }
+  .v small { font-size:12px; font-weight:400; color:var(--mute); }
+  .v:hover:not(:disabled) { border-color:var(--c); box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 14%, transparent); }
+  .v.on { background:var(--c); border-color:var(--c); color:var(--on); box-shadow:0 10px 24px -12px var(--c); }
+  .v.on small, .v.on kbd { color:inherit; opacity:.85; }
+  .v.on kbd { background:transparent; border-color:currentColor; }
+  .v.on .dot { background:var(--on); }
+  .v.flash::after { content:""; position:absolute; inset:0; background:radial-gradient(circle at var(--x,50%) var(--y,50%), rgba(255,255,255,.55), transparent 60%); animation:flash .5s ease-out forwards; }
+  @keyframes flash { from { opacity:1; } to { opacity:0; } }
+  textarea { width:100%; font:inherit; color:var(--ink); background:var(--solid); border:1px solid var(--line); border-radius:12px; padding:10px 12px; min-height:68px; resize:vertical; transition:border-color .2s, box-shadow .2s; }
+  textarea:focus { outline:none; border-color:var(--acc); box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 14%, transparent); }
+  .ifoot { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:14px 22px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .ifoot .muted { font-size:12.5px; color:var(--mute); }
+  .done-banner { margin:0 22px 0; padding:12px 14px; border-radius:12px; display:flex; align-items:center; justify-content:space-between; gap:10px; background:color-mix(in srgb, var(--c-verified) 10%, transparent); border:1px solid color-mix(in srgb, var(--c-verified) 35%, transparent); font-size:13.5px; }
+  .in-next { animation:inNext .38s cubic-bezier(.2,.8,.2,1); }
+  .in-prev { animation:inPrev .38s cubic-bezier(.2,.8,.2,1); }
+  @keyframes inNext { from { opacity:0; transform:translateX(24px); filter:blur(3px); } }
+  @keyframes inPrev { from { opacity:0; transform:translateX(-24px); filter:blur(3px); } }
+  .rise { animation:rise .6s cubic-bezier(.2,.8,.2,1) both; }
+  aside .rise:nth-child(2) { animation-delay:.07s; } aside .rise:nth-child(3) { animation-delay:.14s; }
+  @keyframes rise { from { opacity:0; transform:translateY(14px); } }
 
-  /* Reference card */
-  .top { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px; }
-  .sid { font:12px ui-monospace, SFMono-Regular, Menlo, monospace; color:var(--mute); letter-spacing:.5px; }
-  .badge { font-size:12px; padding:3px 10px; border-radius:99px; border:1px solid color-mix(in srgb, var(--c) 50%, transparent); color:var(--c); background:color-mix(in srgb, var(--c) 10%, transparent); }
-  .ref { font:14.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space:pre-wrap; word-break:break-word; background:var(--glass-2); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:10px 0 14px; position:relative; overflow:hidden; }
-  .ref::before { content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:linear-gradient(var(--acc), var(--acc-2)); }
-  .links { display:flex; gap:8px; flex-wrap:wrap; }
-  .links a { font-size:13px; color:var(--acc); text-decoration:none; padding:5px 11px; border-radius:99px; border:1px solid color-mix(in srgb, var(--acc) 30%, transparent); transition:background .2s, transform .15s; }
-  .links a:hover { background:color-mix(in srgb, var(--acc) 12%, transparent); transform:translateY(-1px); }
-  .section { margin-top:18px; }
-  .section h2 { font-size:12px; text-transform:uppercase; letter-spacing:1.4px; color:var(--mute); margin:0 0 8px; font-weight:600; }
-  .labels { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
-  .lab { justify-content:space-between; padding:11px 14px; border-radius:14px; position:relative; overflow:hidden; }
-  .lab .name { display:flex; align-items:center; gap:8px; }
-  .lab kbd, .refq kbd { font:11px ui-monospace, Menlo, monospace; border:1px solid var(--line); border-radius:6px; padding:1px 6px; color:var(--mute); background:var(--glass); }
-  .lab:hover:not(:disabled) { border-color:var(--c); box-shadow:0 0 0 4px color-mix(in srgb, var(--c) 16%, transparent); }
-  .lab.on, .refq.on { background:var(--c); border-color:var(--c); color:var(--on-ink); box-shadow:0 8px 24px -8px var(--c); }
-  .lab.on kbd, .refq.on kbd { color:inherit; border-color:currentColor; background:transparent; }
-  .lab.on .dot { background:var(--on-ink); box-shadow:none; }
-  .lab .ripple { position:absolute; border-radius:50%; transform:scale(0); background:currentColor; opacity:.25; animation:ripple .6s ease-out forwards; pointer-events:none; }
-  @keyframes ripple { to { transform:scale(4); opacity:0; } }
-  .refq { --c:var(--acc); }
-  .refq[data-ref="no"] { --c:var(--c-no); }
-  textarea { width:100%; font:inherit; border:1px solid var(--line); border-radius:14px; padding:10px 12px; background:var(--glass-2); color:var(--ink); min-height:64px; resize:vertical; transition:border-color .2s, box-shadow .2s; }
-  textarea:focus { outline:none; border-color:var(--acc); box-shadow:0 0 0 4px color-mix(in srgb, var(--acc) 15%, transparent); }
-  .muted { color:var(--mute); font-size:13px; }
-  code { font:12.5px ui-monospace, Menlo, monospace; background:var(--glass-2); border:1px solid var(--line); border-radius:6px; padding:1px 6px; }
+  /* Empty state */
+  .empty { text-align:center; padding:64px 28px; }
+  .empty .mark { width:56px; height:56px; border-radius:16px; font-size:24px; margin:0 auto 20px; }
+  .empty h1 { font-size:24px; letter-spacing:-.3px; margin:0 0 8px; }
+  .empty p { color:var(--mute); max-width:560px; margin:0 auto 6px; }
+  .drop { margin:26px auto 0; max-width:500px; padding:26px; border:1.5px dashed color-mix(in srgb, var(--acc) 40%, var(--line)); border-radius:14px; background:color-mix(in srgb, var(--acc) 4%, transparent); transition:background .2s, transform .2s, border-color .2s; }
+  .drop.over { background:color-mix(in srgb, var(--acc) 10%, transparent); border-color:var(--acc); transform:scale(1.015); }
+  .drop p { margin:10px 0 0; font-size:13px; }
+  code { font:12.5px ui-monospace, Menlo, monospace; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:1px 6px; }
 
-  /* Card transitions */
-  .in-next { animation:inNext .42s cubic-bezier(.2,.8,.2,1); }
-  .in-prev { animation:inPrev .42s cubic-bezier(.2,.8,.2,1); }
-  @keyframes inNext { from { opacity:0; transform:translateX(36px) scale(.985); filter:blur(4px); } }
-  @keyframes inPrev { from { opacity:0; transform:translateX(-36px) scale(.985); filter:blur(4px); } }
-  .rise { animation:rise .7s cubic-bezier(.2,.8,.2,1) both; }
-  .rise:nth-child(2) { animation-delay:.08s; } .rise:nth-child(3) { animation-delay:.16s; }
-  @keyframes rise { from { opacity:0; transform:translateY(18px); } }
+  /* Sidebar */
+  .ring { display:flex; align-items:center; gap:16px; }
+  .ring svg { width:84px; height:84px; transform:rotate(-90deg); flex:none; }
+  .ring circle { fill:none; stroke-width:8; }
+  .ring .trk { stroke:var(--line); }
+  .ring .val { stroke:url(#g); stroke-linecap:round; transition:stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1); }
+  .ring .big { font-size:26px; font-weight:700; letter-spacing:-.5px; font-variant-numeric:tabular-nums; }
+  .ring .sub { font-size:12.5px; color:var(--mute); }
+  .dist { display:grid; gap:7px; margin-top:16px; }
+  .dist div { display:grid; grid-template-columns:120px 1fr 30px; align-items:center; gap:10px; font-size:12.5px; }
+  .dist .lbl { display:flex; align-items:center; gap:7px; color:var(--mute); }
+  .dist .track { height:5px; border-radius:99px; background:var(--line); overflow:hidden; }
+  .dist .track i { display:block; height:100%; background:var(--c); border-radius:inherit; transition:width .5s cubic-bezier(.2,.8,.2,1); }
+  .dist b { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  .nav { display:grid; grid-template-columns:repeat(auto-fill, 13px); gap:4px; max-height:220px; overflow:auto; padding:2px; }
+  .nav button { width:13px; height:13px; padding:0; border-radius:3px; border:0; background:var(--c, var(--c-open)); transition:transform .15s; }
+  .nav button:hover { transform:scale(1.35); box-shadow:none; }
+  .nav button.cur { outline:2px solid var(--ink); outline-offset:1px; }
+  .legend { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; font-size:11.5px; color:var(--mute); }
+  .legend span { display:flex; align-items:center; gap:5px; }
+  .guide dl { margin:0; display:grid; gap:10px; }
+  .guide dt { font-size:13px; font-weight:600; display:flex; align-items:center; gap:7px; }
+  .guide dd { margin:2px 0 0 14px; font-size:12.5px; color:var(--mute); }
+  .note { margin-top:14px; padding:10px 12px; border-radius:10px; background:var(--bg); border:1px solid var(--line); font-size:12.5px; color:var(--mute); }
 
-  /* Empty state / drop zone */
-  .empty { text-align:center; padding:56px 24px; }
-  .orb { width:92px; height:92px; margin:0 auto 18px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #fff, transparent 40%), conic-gradient(var(--acc), var(--acc-2), var(--blob-3), var(--acc)); animation:spin 7s linear infinite, float 4s ease-in-out infinite; box-shadow:0 0 60px color-mix(in srgb, var(--acc) 45%, transparent); }
-  @keyframes float { 50% { translate:0 -10px; } }
-  .empty h2 { font-size:26px; margin:0 0 6px; background:linear-gradient(90deg, var(--acc), var(--acc-2), var(--acc)); background-size:200% auto; -webkit-background-clip:text; background-clip:text; color:transparent; animation:sheen 5s linear infinite; }
-  @keyframes sheen { to { background-position:200% center; } }
-  .drop { margin:22px auto 0; max-width:520px; border:2px dashed var(--line); border-radius:18px; padding:22px; transition:border-color .2s, background .2s, transform .2s; }
-  .drop.over { border-color:var(--acc); background:color-mix(in srgb, var(--acc) 8%, transparent); transform:scale(1.02); }
-
-  /* Help grid */
-  .help { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin:0; }
-  .help div { padding:12px 14px; border-radius:14px; background:var(--glass-2); border:1px solid var(--line); transition:transform .2s, border-color .2s; }
-  .help div:hover { transform:translateY(-2px); border-color:var(--c, var(--acc)); }
-  .help dt { font-weight:600; display:flex; align-items:center; gap:8px; }
-  .help dd { margin:4px 0 0; color:var(--mute); font-size:13.5px; }
-
-  /* Toast */
-  .toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%, 140%); padding:10px 16px; border-radius:14px; background:var(--glass-2); border:1px solid var(--line); box-shadow:var(--shadow); backdrop-filter:blur(14px); font-size:14px; display:flex; gap:8px; align-items:center; transition:transform .35s cubic-bezier(.2,.8,.2,1); z-index:9; }
+  /* Dialog and toast */
+  dialog { border:1px solid var(--line); border-radius:16px; padding:22px 24px; background:var(--solid); color:var(--ink); box-shadow:var(--shadow); width:min(420px, 92vw); }
+  dialog::backdrop { background:rgba(7,11,20,.45); backdrop-filter:blur(3px); }
+  dialog[open] { animation:rise .3s cubic-bezier(.2,.8,.2,1); }
+  dialog h2 { font-size:16px; margin:0 0 14px; }
+  dialog table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  dialog td { padding:7px 0; border-bottom:1px solid var(--line); }
+  dialog td:last-child { text-align:right; }
+  .toast { position:fixed; left:50%; bottom:22px; transform:translate(-50%, 150%); z-index:20; display:flex; align-items:center; gap:8px; padding:9px 14px; font-size:13.5px; border-radius:12px; background:var(--solid); border:1px solid var(--line); box-shadow:var(--shadow); transition:transform .3s cubic-bezier(.2,.8,.2,1); }
   .toast.show { transform:translate(-50%, 0); }
 
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation:none !important; transition:none !important; }
-  }
-  @media (max-width:640px) { header { top:0; border-radius:0 0 18px 18px; width:100%; margin-top:0; } .brand small { display:none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
-<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="backdrop" aria-hidden="true"><i></i><i></i></div>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4338ca"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs></svg>
+
 <header>
-  <div class="brand"><div class="logo" aria-hidden="true"></div><div><h1>Reference labelling</h1><small>CiteProof benchmark</small></div></div>
-  <div class="progress">
-    <div class="meta"><span id="count" aria-live="polite">No file loaded</span><span id="pct"></span></div>
-    <div class="bar" role="progressbar" aria-label="Labelling progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barwrap"><i id="prog"></i></div>
-  </div>
-  <div class="tools">
-    <label class="btn">Open sample.csv<input id="file" type="file" accept=".csv" class="sr"></label>
-    <button id="prev" disabled aria-label="Previous reference">&larr;</button>
-    <button id="next" disabled aria-label="Next reference">&rarr;</button>
-    <button id="skip" disabled>Next unlabelled</button>
-    <button id="export" class="primary" disabled>Export CSV</button>
-    <button id="theme" class="icon" aria-label="Switch to dark mode" title="Light / dark (T)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-    </button>
+  <div class="hwrap">
+    <div class="brand"><div class="mark" aria-hidden="true">C</div><b>CiteProof</b><span>/</span><em>Annotation Console</em></div>
+    <div class="hprog">
+      <div class="meta"><span id="count" aria-live="polite">No dataset loaded</span><span id="pct"></span></div>
+      <div class="bar" id="barwrap" role="progressbar" aria-label="Annotation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="prog"></i></div>
+    </div>
+    <div class="actions">
+      <label class="btn">Open dataset<input id="file" type="file" accept=".csv" class="sr"></label>
+      <button id="export" class="primary" disabled>Export results</button>
+      <button id="keys" class="icon" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9"/></svg></button>
+      <button id="theme" class="icon" aria-label="Switch to dark mode" title="Theme (T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path id="themeIcon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    </div>
   </div>
 </header>
+
 <main>
-  <div class="stats" id="stats" hidden></div>
-  <section id="view" class="card glow empty rise">
-    <div class="orb" aria-hidden="true"></div>
-    <h2>Label the benchmark sample</h2>
-    <p class="muted">Open <code>bench/results/chatbots-groq-final/sample.csv</code> (or another <code>sample.csv</code> from <code>chatbots sample</code>).</p>
-    <div class="drop" id="drop">Drop the CSV here, or use <b>Open sample.csv</b> above.</div>
-    <p class="muted" style="margin-top:18px">The sheet is blind: it shows only the reference text, not the model or CiteProof's verdict. Do not open <code>sample-key.csv</code> while labelling. Progress is saved in this browser.</p>
+  <section id="view" class="panel empty rise">
+    <div class="mark" aria-hidden="true">C</div>
+    <h1>Reference annotation</h1>
+    <p>Review each citation produced by the chatbot benchmark and record whether the cited paper exists and is described correctly. Your labels are the ground truth used to measure fabrication rates and CiteProof's own accuracy.</p>
+    <div class="drop" id="drop">
+      <label class="btn primary" style="background:var(--ink)">Choose sample.csv<input type="file" accept=".csv" class="sr" id="file2"></label>
+      <p class="muted">or drop the file here. Expected path: <code>bench/results/chatbots-groq-final/sample.csv</code></p>
+    </div>
   </section>
-  <dl class="help card rise">
-    <div style="--c:var(--c-verified)"><dt><span class="dot"></span>verified <kbd>1</kbd></dt><dd>A real paper matches the title, first author, year and journal, and any DOI or PMID points to it.</dd></div>
-    <div style="--c:var(--c-wrong_metadata)"><dt><span class="dot"></span>wrong_metadata <kbd>2</kbd></dt><dd>The paper exists, but some details are wrong (year, journal, authors, DOI or PMID points elsewhere).</dd></div>
-    <div style="--c:var(--c-not_found)"><dt><span class="dot"></span>not_found <kbd>3</kbd></dt><dd>After searching PubMed, Crossref and Google Scholar, no such paper exists. This is the fabricated label.</dd></div>
-    <div style="--c:var(--c-retracted)"><dt><span class="dot"></span>retracted <kbd>4</kbd></dt><dd>The paper exists and has been retracted.</dd></div>
-    <div style="--c:var(--c-unsure)"><dt><span class="dot"></span>unsure <kbd>5</kbd></dt><dd>You cannot decide; the row is left out of the agreement score.</dd></div>
-    <div style="--c:var(--c-no)"><dt><span class="dot"></span>Not a reference <kbd>0</kbd></dt><dd>The text is not a citation at all (a heading, a URL alone, a sentence). Also left out.</dd></div>
-    <div><dt>Keys</dt><dd><kbd>1</kbd>-<kbd>5</kbd> label, <kbd>0</kbd> not a reference, <kbd>J</kbd>/<kbd>K</kbd> or arrow keys next and previous, <kbd>T</kbd> light or dark.</dd></div>
-  </dl>
+
+  <aside>
+    <section class="panel pad rise">
+      <h2 class="t">Progress</h2>
+      <div class="ring">
+        <svg viewBox="0 0 84 84" aria-hidden="true"><circle class="trk" cx="42" cy="42" r="36"/><circle class="val" id="ringval" cx="42" cy="42" r="36" stroke-dasharray="226.2" stroke-dashoffset="226.2"/></svg>
+        <div><div class="big" id="ringpct">0%</div><div class="sub" id="ringsub">Load a dataset to begin</div></div>
+      </div>
+      <div class="dist" id="dist"></div>
+    </section>
+    <section class="panel pad rise" id="navwrap" hidden>
+      <h2 class="t">Items</h2>
+      <div class="nav" id="nav" role="group" aria-label="Jump to item"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+    <section class="panel pad guide rise">
+      <h2 class="t">Guidelines</h2>
+      <dl id="guide"></dl>
+      <div class="note">This is a blind review. Verdicts from CiteProof and the source model are hidden. Do not open <code>sample-key.csv</code> until labelling is complete. Progress is saved in this browser.</div>
+    </section>
+  </aside>
 </main>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">Keyboard shortcuts</h2>
+  <table>
+    <tr><td>Set verdict</td><td><kbd>1</kbd> to <kbd>5</kbd></td></tr>
+    <tr><td>Mark as not a citation</td><td><kbd>0</kbd></td></tr>
+    <tr><td>Next / previous item</td><td><kbd>J</kbd> <kbd>K</kbd> or <kbd>&rarr;</kbd> <kbd>&larr;</kbd></td></tr>
+    <tr><td>Next unlabelled item</td><td><kbd>N</kbd></td></tr>
+    <tr><td>Switch theme</td><td><kbd>T</kbd></td></tr>
+    <tr><td>Show this panel</td><td><kbd>?</kbd></td></tr>
+  </table>
+  <form method="dialog" style="margin-top:16px; text-align:right"><button class="primary">Close</button></form>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<style>.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }</style>
+
 <script>
 const LABELS = ["verified", "wrong_metadata", "not_found", "retracted", "unsure"];
+const META = {
+  verified:       ["Verified", "Paper exists; details are correct", "A real paper matches the title, first author, year and journal, and any DOI or PMID resolves to it."],
+  wrong_metadata: ["Incorrect details", "Paper exists; some details are wrong", "The paper is real, but the year, journal, authors or identifier is wrong or points to a different record."],
+  not_found:      ["Not found", "No matching paper exists", "No such paper can be found in PubMed, Crossref or Google Scholar. This is the fabrication label."],
+  retracted:      ["Retracted", "Paper exists and was retracted", "The paper is real and has a retraction notice."],
+  unsure:         ["Unsure", "Evidence is inconclusive", "Use only when you cannot decide. Excluded from the agreement score."],
+};
 const COLS = ["sample_id", "reference", "human_is_reference", "human_label", "human_notes"];
+const MOON = "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z";
+const SUN = "M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4";
 let rows = [], i = 0, store = "", dir = 0;
 const $ = id => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -189,9 +249,13 @@ function setTheme(t) {
   document.documentElement.dataset.theme = t;
   localStorage.setItem("citeproof-theme", t);
   $("theme").setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode");
+  $("themeIcon").setAttribute("d", t === "dark" ? SUN : MOON);
 }
 $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 setTheme(document.documentElement.dataset.theme);
+$("keys").onclick = () => $("help").showModal();
+$("guide").innerHTML = LABELS.map((l, n) => `<div><dt><span class="dot" style="--c:var(--c-${l})"></span>${META[l][0]} <kbd>${n + 1}</kbd></dt><dd>${META[l][2]}</dd></div>`).join("")
+  + `<div><dt><span class="dot" style="--c:var(--c-no)"></span>Not a citation <kbd>0</kbd></dt><dd>A heading, a sentence or a bare URL. Excluded from scoring.</dd></div>`;
 
 function parseCSV(text) {
   const out = []; let row = [], f = "", q = false;
@@ -211,114 +275,143 @@ const esc = s => '"' + String(s ?? "").replace(/"/g, '""') + '"';
 const html = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const done = r => r.human_is_reference === "no" || !!r.human_label;
 const save = () => localStorage.setItem(store, JSON.stringify(rows.map(r => [r.sample_id, r.human_is_reference, r.human_label, r.human_notes])));
-const colour = r => r.human_is_reference === "no" ? "var(--c-no)" : r.human_label ? `var(--c-${r.human_label})` : "var(--mute)";
+const state = r => r.human_is_reference === "no" ? ["Not a citation", "var(--c-no)"] : r.human_label ? [META[r.human_label][0], `var(--c-${r.human_label})`] : ["Unlabelled", "var(--faint)"];
+
+// Search on the quoted title when there is one: far better hits than the whole reference string.
+function query(ref) {
+  const t = ref.match(/[“"]([^”"]{15,300})[”"]/);
+  return (t ? t[1] : ref.replace(/[*_#>`]/g, "").slice(0, 250)).trim();
+}
 
 let toastTimer;
 function toast(msg, c) {
   $("toast").innerHTML = `<span class="dot" style="--c:${c}"></span>${html(msg)}`;
   $("toast").classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 1400);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 1500);
 }
 
-function stats() {
+function sidebar() {
   const n = rows.filter(done).length, pct = Math.round(100 * n / rows.length);
-  $("count").textContent = `${i + 1} of ${rows.length} - ${n} labelled`;
-  $("pct").textContent = pct + "%";
+  $("count").textContent = `${n} of ${rows.length} labelled`;
+  $("pct").textContent = `${pct}%`;
   $("prog").style.width = pct + "%";
   $("barwrap").setAttribute("aria-valuenow", pct);
-  const k = l => rows.filter(r => r.human_label === l).length;
-  $("stats").hidden = false;
-  $("stats").innerHTML = LABELS.map(l => `<span class="chip"><span class="dot" style="--c:var(--c-${l})"></span>${l} <b>${k(l)}</b></span>`).join("")
-    + `<span class="chip"><span class="dot" style="--c:var(--c-no)"></span>not a reference <b>${rows.filter(r => r.human_is_reference === "no").length}</b></span>`;
+  $("ringval").style.strokeDashoffset = 226.2 * (1 - n / rows.length);
+  $("ringpct").textContent = pct + "%";
+  $("ringsub").textContent = n === rows.length ? "All items labelled" : `${rows.length - n} items remaining`;
+  const kinds = [...LABELS.map(l => [META[l][0], `var(--c-${l})`, rows.filter(r => r.human_label === l).length]),
+                 ["Not a citation", "var(--c-no)", rows.filter(r => r.human_is_reference === "no").length]];
+  $("dist").innerHTML = kinds.map(([name, c, k]) => `<div><span class="lbl"><span class="dot" style="--c:${c}"></span>${name}</span><span class="track"><i style="--c:${c}; width:${n ? 100 * k / n : 0}%"></i></span><b>${k}</b></div>`).join("");
+  $("nav").innerHTML = rows.map((r, k) => { const [s, c] = state(r); return `<button data-k="${k}" class="${k === i ? "cur" : ""}" style="${done(r) ? `--c:${c}` : ""}" aria-label="Item ${k + 1}: ${s}" title="Item ${k + 1}: ${s}"></button>`; }).join("");
+  $("nav").querySelectorAll("button").forEach(b => b.onclick = () => jump(+b.dataset.k));
   $("export").classList.toggle("ready", n === rows.length);
 }
 
 function render() {
   if (!rows.length) return;
-  const r = rows[i];
-  stats();
-  $("prev").disabled = i === 0; $("next").disabled = i === rows.length - 1;
-  const q = encodeURIComponent(r.reference.slice(0, 300));
-  const status = r.human_is_reference === "no" ? "not a reference" : r.human_label || "unlabelled";
+  const r = rows[i], [s, c] = state(r), q = encodeURIComponent(query(r.reference));
+  const doi = r.reference.match(/10\.\d{4,9}\/[^\s"<>)\]]+/), pmid = r.reference.match(/PMID[:\s]*(\d{5,9})/i);
+  const complete = rows.every(done);
+  sidebar();
   const v = $("view");
-  v.className = "card glow";
+  v.className = "panel";
   v.innerHTML = `
-    <div class="top"><span class="sid">${html(r.sample_id)}</span><span class="badge" style="--c:${colour(r)}">${html(status)}</span></div>
-    <div class="ref">${html(r.reference)}</div>
-    <div class="links">
-      <a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/?term=${q}">PubMed</a>
-      <a target="_blank" rel="noopener" href="https://search.crossref.org/search/works?q=${q}&from_ui=yes">Crossref</a>
-      <a target="_blank" rel="noopener" href="https://europepmc.org/search?query=${q}">Europe PMC</a>
-      <a target="_blank" rel="noopener" href="https://scholar.google.com/scholar?q=${q}">Google Scholar</a>
-      <a target="_blank" rel="noopener" href="https://retractionwatch.com/?s=${q}">Retraction Watch</a>
+    <div class="ihead"><div class="num">Item <b>${i + 1}</b> of ${rows.length}<code>${html(r.sample_id)}</code></div><span class="pill" style="--c:${c}"><span class="dot"></span>${s}</span></div>
+    ${complete ? `<div class="done-banner" style="margin-top:16px"><span>All ${rows.length} items are labelled. Export the results to finish.</span><button class="primary" onclick="exportCSV()">Export results</button></div>` : ""}
+    <div class="pad">
+      <h2 class="t">Reference as written by the model</h2>
+      <pre class="ref">${html(r.reference)}</pre>
+      <div class="search"><span>Search</span>
+        <a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/?term=${q}">PubMed</a>
+        <a target="_blank" rel="noopener" href="https://scholar.google.com/scholar?q=${q}">Google Scholar</a>
+        <a target="_blank" rel="noopener" href="https://search.crossref.org/search/works?q=${q}&from_ui=yes">Crossref</a>
+        <a target="_blank" rel="noopener" href="https://europepmc.org/search?query=${q}">Europe PMC</a>
+        <a target="_blank" rel="noopener" href="https://retractionwatch.com/?s=${q}">Retraction Watch</a>
+        ${doi ? `<a class="id" target="_blank" rel="noopener" href="https://doi.org/${html(doi[0].replace(/[.,;:]+$/, ""))}">Open DOI</a>` : ""}
+        ${pmid ? `<a class="id" target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/${pmid[1]}/">Open PMID ${pmid[1]}</a>` : ""}
+      </div>
+      <div class="step"><h3><i>1</i>Is this a citation?</h3>
+        <div class="seg" role="group" aria-label="Is this a citation">
+          <button data-ref="yes" class="${r.human_is_reference === "yes" ? "on" : ""}" aria-pressed="${r.human_is_reference === "yes"}">Citation</button>
+          <button data-ref="no" class="${r.human_is_reference === "no" ? "on" : ""}" aria-pressed="${r.human_is_reference === "no"}">Not a citation <kbd>0</kbd></button>
+        </div></div>
+      <div class="step"><h3><i>2</i>Verdict</h3>
+        <div class="verdicts">${LABELS.map((l, n) => `<button class="v ${r.human_label === l ? "on" : ""}" style="--c:var(--c-${l})" data-label="${l}" aria-pressed="${r.human_label === l}">
+          <span class="row"><span><span class="dot"></span>${META[l][0]}</span><kbd>${n + 1}</kbd></span><small>${META[l][1]}</small></button>`).join("")}</div></div>
+      <div class="step"><h3><i>3</i><label for="notes">Notes <span style="font-weight:400; color:var(--mute)">(optional)</span></label></h3>
+        <textarea id="notes" placeholder="Evidence for your decision, for example the correct DOI or the record you matched">${html(r.human_notes || "")}</textarea></div>
     </div>
-    <div class="section"><h2>Is it a reference?</h2><div class="labels">
-      <button class="refq ${r.human_is_reference === "yes" ? "on" : ""}" data-ref="yes" aria-pressed="${r.human_is_reference === "yes"}">Yes</button>
-      <button class="refq ${r.human_is_reference === "no" ? "on" : ""}" data-ref="no" aria-pressed="${r.human_is_reference === "no"}">Not a reference <kbd>0</kbd></button></div></div>
-    <div class="section"><h2>Label</h2><div class="labels">
-      ${LABELS.map((l, n) => `<button class="lab ${r.human_label === l ? "on" : ""}" style="--c:var(--c-${l})" data-label="${l}" aria-pressed="${r.human_label === l}"><span class="name"><span class="dot"></span>${l}</span><kbd>${n + 1}</kbd></button>`).join("")}
-    </div></div>
-    <div class="section"><h2><label for="notes">Notes (optional)</label></h2>
-      <textarea id="notes" placeholder="What you found, e.g. the real DOI">${html(r.human_notes || "")}</textarea></div>`;
-  if (dir && !reduced) { v.classList.add(dir > 0 ? "in-next" : "in-prev"); }
+    <div class="ifoot">
+      <button id="prev" ${i === 0 ? "disabled" : ""}>&larr; Previous</button>
+      <span class="muted">Press <kbd>?</kbd> for shortcuts</span>
+      <span style="display:flex; gap:8px"><button id="skip" ${complete ? "disabled" : ""}>Next unlabelled</button><button id="next" ${i === rows.length - 1 ? "disabled" : ""}>Next &rarr;</button></span>
+    </div>`;
+  if (dir && !reduced) v.classList.add(dir > 0 ? "in-next" : "in-prev");
   dir = 0;
   v.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => setRef(b.dataset.ref));
-  v.querySelectorAll("[data-label]").forEach(b => b.onclick = e => { ripple(b, e); setLabel(b.dataset.label); });
+  v.querySelectorAll("[data-label]").forEach(b => b.onclick = e => { flash(b, e); setLabel(b.dataset.label); });
   $("notes").oninput = e => { r.human_notes = e.target.value; save(); };
+  $("prev").onclick = () => go(-1); $("next").onclick = () => go(1); $("skip").onclick = nextOpen;
 }
-function ripple(b, e) {
-  if (reduced || !e.clientX) return;
-  const s = document.createElement("span"), d = Math.max(b.offsetWidth, b.offsetHeight), box = b.getBoundingClientRect();
-  Object.assign(s.style, { width: d + "px", height: d + "px", left: e.clientX - box.left - d / 2 + "px", top: e.clientY - box.top - d / 2 + "px" });
-  s.className = "ripple"; b.appendChild(s);
+function flash(b, e) {
+  if (reduced) return;
+  const box = b.getBoundingClientRect();
+  b.style.setProperty("--x", (e.clientX - box.left) + "px"); b.style.setProperty("--y", (e.clientY - box.top) + "px");
+  b.classList.add("flash");
 }
 function setRef(v) {
   const r = rows[i]; r.human_is_reference = v; if (v === "no") r.human_label = ""; save();
-  if (v === "no") { toast("Saved: not a reference", "var(--c-no)"); go(1); } else render();
+  if (v === "no") { toast("Saved as Not a citation", "var(--c-no)"); advance(); } else render();
 }
 function setLabel(l) {
   const r = rows[i]; r.human_label = l; r.human_is_reference = "yes"; save();
-  toast(`Saved: ${l}`, `var(--c-${l})`);
-  const last = i === rows.length - 1;
-  setTimeout(() => last ? render() : go(1), reduced ? 0 : 160);
-  if (rows.every(done)) setTimeout(() => toast("All references labelled. Export the CSV.", "var(--acc)"), 600);
+  toast(`Saved as ${META[l][0]}`, `var(--c-${l})`);
+  advance();
 }
-function go(d) { const j = Math.max(0, Math.min(rows.length - 1, i + d)); dir = Math.sign(j - i); i = j; render(); }
+function advance() { setTimeout(() => i === rows.length - 1 ? render() : go(1), reduced ? 0 : 180); }
+function jump(j) { dir = Math.sign(j - i); i = j; render(); }
+function go(d) { jump(Math.max(0, Math.min(rows.length - 1, i + d))); }
+function nextOpen() { const k = rows.findIndex((r, n) => n > i && !done(r)); const j = k >= 0 ? k : rows.findIndex(r => !done(r)); if (j >= 0) jump(j); }
 
 async function load(f) {
   if (!f) return;
-  rows = parseCSV(await f.text());
-  if (!rows.length || !("reference" in rows[0])) { alert("This does not look like a sample.csv from 'chatbots sample'."); rows = []; return; }
+  const data = parseCSV(await f.text());
+  if (!data.length || !("reference" in data[0]) || !("sample_id" in data[0])) { toast("This file is not a sample.csv produced by 'chatbots sample'.", "var(--c-not_found)"); return; }
+  rows = data;
   store = "citeproof-annot:" + f.name + ":" + rows.length + ":" + rows[0].sample_id;
   const old = JSON.parse(localStorage.getItem(store) || "[]");
   const byId = Object.fromEntries(old.map(o => [o[0], o]));
   rows.forEach(r => { const o = byId[r.sample_id]; if (o) [, r.human_is_reference, r.human_label, r.human_notes] = o; });
   i = Math.max(0, rows.findIndex(r => !done(r)));
-  ["skip", "export"].forEach(id => $(id).disabled = false);
+  $("export").disabled = false; $("navwrap").hidden = false;
+  $("legend").innerHTML = [["Unlabelled", "var(--c-open)"], ...LABELS.map(l => [META[l][0], `var(--c-${l})`]), ["Not a citation", "var(--c-no)"]]
+    .map(([n, c]) => `<span><span class="dot" style="--c:${c}"></span>${n}</span>`).join("");
   dir = 1; render();
+  toast(`Loaded ${rows.length} items`, "var(--acc)");
 }
-$("file").onchange = e => load(e.target.files[0]);
-const drop = $("drop");
-["dragover", "dragenter"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop && drop.classList.add("over"); }));
-["dragleave", "drop"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop && drop.classList.remove("over"); }));
-document.addEventListener("drop", e => load(e.dataTransfer.files[0]));
-$("prev").onclick = () => go(-1);
-$("next").onclick = () => go(1);
-$("skip").onclick = () => { const k = rows.findIndex((r, n) => n > i && !done(r)); const j = k >= 0 ? k : rows.findIndex(r => !done(r)); if (j >= 0) { dir = Math.sign(j - i) || 1; i = j; render(); } };
-$("export").onclick = () => {
+function exportCSV() {
   const csv = [COLS.join(","), ...rows.map(r => COLS.map(c => esc(r[c])).join(","))].join("\n") + "\n";
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "sample-labelled.csv" });
   a.click();
   toast("Exported sample-labelled.csv", "var(--acc)");
-};
+}
+$("file").onchange = e => load(e.target.files[0]);
+$("file2").onchange = e => load(e.target.files[0]);
+$("export").onclick = exportCSV;
+const over = on => { const d = $("drop"); if (d) d.classList.toggle("over", on); };
+document.addEventListener("dragover", e => { e.preventDefault(); over(true); });
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) over(false); });
+document.addEventListener("drop", e => { e.preventDefault(); over(false); load(e.dataTransfer.files[0]); });
 document.addEventListener("keydown", e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || ["TEXTAREA", "INPUT"].includes(e.target.tagName)) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || ["TEXTAREA", "INPUT"].includes(e.target.tagName) || $("help").open) return;
   if (e.key === "t" || e.key === "T") return $("theme").click();
+  if (e.key === "?") return $("help").showModal();
   if (!rows.length) return;
   if (e.key >= "1" && e.key <= "5") setLabel(LABELS[+e.key - 1]);
   else if (e.key === "0") setRef("no");
   else if (e.key === "j" || e.key === "ArrowRight") go(1);
   else if (e.key === "k" || e.key === "ArrowLeft") go(-1);
+  else if (e.key === "n" || e.key === "N") nextOpen();
 });
 </script>
 </body>

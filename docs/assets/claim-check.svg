@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-labelledby="t d">
   <title id="t">How a claim is checked against the cited paper</title>
-  <desc id="d">A sentence from a draft and its citation go in. CiteProof fetches the cited abstract or open-access full text, picks the most relevant sentences, and a fine-tuned verifier labels the claim SUPPORTS, MISREPRESENTS or UNRELATED. When the verifier is unsure, an LLM gives a second opinion that must quote the paper word for word; if it disagrees, the result is marked needs review.</desc>
+  <desc id="d">A sentence from a draft and its citation go in. RefSentinel fetches the cited abstract or open-access full text, picks the most relevant sentences, and a fine-tuned verifier labels the claim SUPPORTS, MISREPRESENTS or UNRELATED. When the verifier is unsure, an LLM gives a second opinion that must quote the paper word for word; if it disagrees, the result is marked needs review.</desc>
   <style>
     :root { --bg:#fafaf9; --panel:#ffffff; --ink:#1c1917; --muted:#57534e; --line:#e7e5e4; --bar:#e7e5e4; --hi:#fde68a; --accent:#1d4ed8; --accent-bg:#eff6ff;
             --ok:#15803d; --ok-bg:#f0fdf4; --warn:#a16207; --warn-bg:#fefce8; --bad:#b91c1c; --bad-bg:#fef2f2; }

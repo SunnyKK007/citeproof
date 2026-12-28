@@ -1,11 +1,11 @@
 """Gather independent evidence for the chatbot-benchmark labelling sample.
 
-Looks each sampled reference up in OpenAlex (not one of CiteProof's sources): any DOI or PMID
+Looks each sampled reference up in OpenAlex (not one of RefSentinel's sources): any DOI or PMID
 written in the reference, plus a search by quoted title and by the cleaned reference text.
 When OpenAlex refuses searches (its free daily budget), searches fall back to Crossref.
 Re-running resumes after the last item already written.
 Writes one JSON line per sample item for a reviewer to label. It never reads sample-key.csv,
-so the reviewer stays blind to CiteProof's verdicts.
+so the reviewer stays blind to RefSentinel's verdicts.
 
     python bench/scripts/ai_label_evidence.py SAMPLE_CSV OUT_JSONL
 """
@@ -19,7 +19,7 @@ import time
 import requests
 
 API = "https://api.openalex.org/works"
-UA = {"User-Agent": "citeproof-benchmark-audit"}
+UA = {"User-Agent": "refsentinel-benchmark-audit"}
 DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"'<>,;\]]+", re.I)
 CROSSREF = "https://api.crossref.org/works"
 PMID = re.compile(r"\bPMID\W{0,6}(\d{5,9})\b", re.I)  # also "Pmid: [123]", "**PMID:** 123"

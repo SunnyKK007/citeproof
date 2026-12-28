@@ -2,7 +2,7 @@
 
 Checked 2026-12-07 against official docs and live response headers. Recheck before relying on them.
 
-| Source | Limit | How CiteProof uses it | Source |
+| Source | Limit | How RefSentinel uses it | Source |
 |---|---|---|---|
 | NCBI E-utilities | 3 req/s per IP; 10 req/s with `api_key` | Bucket `ncbi`: 2.8/s (9/s with a key), 3 concurrent. Sends `tool` and `email`. | [NCBI Insights, 2017](https://ncbiinsights.ncbi.nlm.nih.gov/2017/11/02/new-api-keys-for-the-e-utilities/); live header `x-ratelimit-limit: 3` |
 | Crossref, polite pool (`mailto` set) | Single DOI lookups 10/s; queries and filters 3/s; concurrency 3 | Buckets `crossref-single` 9/s and `crossref-list` 2.8/s, 3 concurrent | [Crossref, Nov 2025](https://crossref.org/blog/announcing-changes-to-rest-api-rate-limits/) |

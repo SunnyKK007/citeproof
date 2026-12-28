@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from citeproof.bench import replay
+from refsentinel.bench import replay
 
 BASE = {
     "detection_recall": 0.96,

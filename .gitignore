@@ -12,10 +12,10 @@ models/
 bench/results/*-predictions.jsonl
 
 .DS_Store
-# regenerable retrieval caches (python -m citeproof.claims.retrieval_bench)
+# regenerable retrieval caches (python -m refsentinel.claims.retrieval_bench)
 bench/results/*-rankings.json
 
-# data lake built by `citeproof-pipeline run` (regenerable)
+# data lake built by `refsentinel-pipeline run` (regenerable)
 data/lake/
 
 # synthetic training data from the teacher model (regenerable; derived from licensed datasets)

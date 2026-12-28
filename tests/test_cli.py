@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from citeproof import cli
-from citeproof.models import CitationResult, ParsedReference, Verdict
+from refsentinel import cli
+from refsentinel.models import CitationResult, ParsedReference, Verdict
 
 
 @pytest.mark.parametrize(

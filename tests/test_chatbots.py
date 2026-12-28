@@ -12,10 +12,10 @@ import httpx
 import pytest
 import respx
 
-from citeproof.bench import chatbots as cb
-from citeproof.bench.evaluate import wilson
-from citeproof.http import HttpClient
-from citeproof.models import CitationResult, ParsedReference, Verdict
+from refsentinel.bench import chatbots as cb
+from refsentinel.bench.evaluate import wilson
+from refsentinel.http import HttpClient
+from refsentinel.models import CitationResult, ParsedReference, Verdict
 
 ROOT = Path(__file__).parent.parent
 PROMPTS = ROOT / cb.PROMPTS_PATH
@@ -498,7 +498,7 @@ def test_sample_and_agreement(tmp_path: Path) -> None:
     assert n == len(rows) == len(keys)
     strata = Counter((k["model"], k["stratum_verdict"]) for k in keys.values())
     assert strata[("x:a", "not_found")] == 2  # 3 available, capped at 2
-    assert all(k["stratum_verdict"] == k["citeproof_verdict"] for k in keys.values())
+    assert all(k["stratum_verdict"] == k["refsentinel_verdict"] for k in keys.values())
     assert strata[("x:a", "retracted")] == 1
     assert set(rows[0]) == set(cb.ANNOTATION_COLUMNS)  # blind: no model, no verdict
     assert all(r["human_label"] == "" for r in rows)
@@ -509,13 +509,13 @@ def test_sample_and_agreement(tmp_path: Path) -> None:
     # annotate: agree everywhere except one not_found the human found to be real
     flipped = False
     for r in rows:
-        v = keys[r["sample_id"]]["citeproof_verdict"]
+        v = keys[r["sample_id"]]["refsentinel_verdict"]
         if v == "not_found" and not flipped:
             v, flipped = "verified", True
         r["human_label"] = "verified" if v == "needs_review" else v
         r["human_is_reference"] = "yes"
     other = next(
-        r for r in reversed(rows) if keys[r["sample_id"]]["citeproof_verdict"] != "not_found"
+        r for r in reversed(rows) if keys[r["sample_id"]]["refsentinel_verdict"] != "not_found"
     )
     other["human_label"] = "unsure"
     with sheet.open("w", newline="") as fh:
@@ -526,9 +526,9 @@ def test_sample_and_agreement(tmp_path: Path) -> None:
     assert res["labelled"] == n - 1
     assert res["skipped"] == {"unlabelled_or_unsure": 1}
     assert 0 < res["kappa_all_verdicts"] < 1
-    conf = res["citeproof_not_found_confirmed"]["x:a"]
+    conf = res["refsentinel_not_found_confirmed"]["x:a"]
     assert conf["k"] == conf["n"] - 1
-    needs_review = sum(k["citeproof_verdict"] == "needs_review" for k in keys.values())
+    needs_review = sum(k["refsentinel_verdict"] == "needs_review" for k in keys.values())
     assert res["kappa_all_verdicts_n"] <= res["labelled"] - needs_review + 1
     # both kappas score the same population unless asked otherwise
     assert "kappa_not_found_vs_rest_incl_needs_review" in res

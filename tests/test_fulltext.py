@@ -9,10 +9,10 @@ import pytest
 import respx
 from mcp import Client
 
-from citeproof import mcp_server as ms
-from citeproof.http import HttpClient
-from citeproof.sources import fulltext
-from citeproof.sources.europepmc import BASE as SEARCH
+from refsentinel import mcp_server as ms
+from refsentinel.http import HttpClient
+from refsentinel.sources import fulltext
+from refsentinel.sources.europepmc import BASE as SEARCH
 
 JATS = """<?xml version="1.0"?>
 <article xmlns:xlink="http://www.w3.org/1999/xlink">
@@ -145,7 +145,7 @@ async def test_ids_are_validated() -> None:
 
 class _Verifier:
     def predict(self, claims: list[str], evidence: list[list[str]]) -> list[Any]:
-        from citeproof.claims.model import Prediction
+        from refsentinel.claims.model import Prediction
 
         return [Prediction("SUPPORTS", {"SUPPORTS": 0.9, "MISREPRESENTS": 0.05, "UNRELATED": 0.05})]
 
@@ -208,7 +208,7 @@ async def test_closed_licence_text_is_never_sent_to_the_llm(
 
     class Unsure(_Verifier):
         def predict(self, claims: list[str], evidence: list[list[str]]) -> list[Any]:
-            from citeproof.claims.model import Prediction
+            from refsentinel.claims.model import Prediction
 
             p = {"SUPPORTS": 0.2, "MISREPRESENTS": 0.6, "UNRELATED": 0.2}
             return [Prediction("MISREPRESENTS", p)]

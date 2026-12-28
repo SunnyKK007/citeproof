@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CiteProof Annotation Console</title>
+<title>RefSentinel Annotation Console</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Cdefs%3E%3ClinearGradient id=%27a%27 x2=%271%27 y2=%271%27%3E%3Cstop stop-color=%27%236366f1%27/%3E%3Cstop offset=%27.55%27 stop-color=%27%2306b6d4%27/%3E%3Cstop offset=%271%27 stop-color=%27%23d946ef%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2740%27 height=%2740%27 rx=%2711%27 fill=%27url(%23a)%27/%3E%3Cpath d=%27M12.5 25l5.5 5.5L30 17%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%273.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
-<script>document.documentElement.dataset.theme = localStorage.getItem("citeproof-theme") || "light";</script>
+<script>document.documentElement.dataset.theme = localStorage.getItem("refsentinel-theme") || "light";</script>
 <style>
   :root {
     --bg:#e8ecf4; --panel:rgba(255,255,255,.93); --solid:#fff; --sunk:#f1f4f9; --ink:#0b1220; --mute:#526075; --faint:#8a95a8;
@@ -185,7 +185,7 @@
 
 <header>
   <div class="hwrap">
-    <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 40 40"><g class="hue"><rect x="-10" y="-10" width="60" height="60" fill="url(#lg)"/></g><path class="quote" fill="#fff" d="M9 15c0-2.6 1.7-4.5 4.2-5.2l.7 1.7c-1.3.5-2.1 1.4-2.2 2.6h1.9v4.4H9zM16.4 15c0-2.6 1.7-4.5 4.2-5.2l.7 1.7c-1.3.5-2.1 1.4-2.2 2.6H21v4.4h-4.6z"/><path class="tick" d="M12.5 25l5.5 5.5L30 17" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>CiteProof</b><span>/</span><em>Annotation Console</em></div>
+    <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 40 40"><g class="hue"><rect x="-10" y="-10" width="60" height="60" fill="url(#lg)"/></g><path class="quote" fill="#fff" d="M9 15c0-2.6 1.7-4.5 4.2-5.2l.7 1.7c-1.3.5-2.1 1.4-2.2 2.6h1.9v4.4H9zM16.4 15c0-2.6 1.7-4.5 4.2-5.2l.7 1.7c-1.3.5-2.1 1.4-2.2 2.6H21v4.4h-4.6z"/><path class="tick" d="M12.5 25l5.5 5.5L30 17" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>RefSentinel</b><span>/</span><em>Annotation Console</em></div>
     <div class="hprog">
       <div class="meta"><span id="count" aria-live="polite">No dataset loaded</span><span id="pct"></span></div>
       <div class="bar" id="barwrap" role="progressbar" aria-label="Annotation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="prog"></i></div>
@@ -203,7 +203,7 @@
   <section id="view" class="panel glow empty rise">
     <div class="orb" aria-hidden="true"></div>
     <h1>Reference annotation</h1>
-    <p>Review each citation produced by the chatbot benchmark and record whether the cited paper exists and is described correctly. Your labels are the ground truth used to measure fabrication rates and CiteProof's own accuracy.</p>
+    <p>Review each citation produced by the chatbot benchmark and record whether the cited paper exists and is described correctly. Your labels are the ground truth used to measure fabrication rates and RefSentinel's own accuracy.</p>
     <div class="drop" id="drop">
       <label class="btn primary">Choose sample.csv<input type="file" accept=".csv" class="sr" id="file2"></label>
       <p class="muted">or drop the file here. Expected path: <code>bench/results/chatbots-groq-final/sample.csv</code></p>
@@ -227,7 +227,7 @@
     <section class="panel pad guide rise">
       <h2 class="t">Guidelines</h2>
       <dl id="guide"></dl>
-      <div class="note">This is a blind review. Verdicts from CiteProof and the source model are hidden. Do not open <code>sample-key.csv</code> until labelling is complete. Progress is saved in this browser.</div>
+      <div class="note">This is a blind review. Verdicts from RefSentinel and the source model are hidden. Do not open <code>sample-key.csv</code> until labelling is complete. Progress is saved in this browser.</div>
     </section>
   </aside>
 </main>
@@ -270,7 +270,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
-  localStorage.setItem("citeproof-theme", t);
+  localStorage.setItem("refsentinel-theme", t);
   $("theme").setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode");
   $("themeIcon").setAttribute("d", t === "dark" ? SUN : MOON);
 }
@@ -403,7 +403,7 @@ async function load(f) {
   const data = parseCSV(await f.text());
   if (!data.length || !("reference" in data[0]) || !("sample_id" in data[0])) { toast("This file is not a sample.csv produced by 'chatbots sample'.", "var(--c-not_found)"); return; }
   rows = data;
-  store = "citeproof-annot:" + f.name + ":" + rows.length + ":" + rows[0].sample_id;
+  store = "refsentinel-annot:" + f.name + ":" + rows.length + ":" + rows[0].sample_id;
   const old = JSON.parse(localStorage.getItem(store) || "[]");
   const byId = Object.fromEntries(old.map(o => [o[0], o]));
   rows.forEach(r => { const o = byId[r.sample_id]; if (o) [, r.human_is_reference, r.human_label, r.human_notes] = o; });

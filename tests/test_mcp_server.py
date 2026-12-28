@@ -7,10 +7,10 @@ from typing import Any
 import pytest
 from mcp import Client
 
-from citeproof import mcp_server as ms
-from citeproof.claims.model import Prediction
-from citeproof.models import CitationResult, PaperRecord, ParsedReference, Verdict
-from citeproof.sources import europepmc
+from refsentinel import mcp_server as ms
+from refsentinel.claims.model import Prediction
+from refsentinel.models import CitationResult, PaperRecord, ParsedReference, Verdict
+from refsentinel.sources import europepmc
 
 REF = "Smith J, Doe A. Aspirin and colorectal cancer. Lancet. 2020;395:1-10."
 ABSTRACT = (
@@ -221,7 +221,7 @@ async def test_review_can_be_switched_off(stubs: dict[str, Any]) -> None:
 async def test_missing_model_is_a_clear_error(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    monkeypatch.setenv("CITEPROOF_VERIFIER", str(tmp_path))
+    monkeypatch.setenv("REFSENTINEL_VERIFIER", str(tmp_path))
     monkeypatch.setattr(ms, "state", {})
     r = await call("check_claim", {"claim": "Aspirin works.", "abstract": ABSTRACT})
     assert r.is_error and "claim verifier not found" in r.content[0].text
@@ -230,9 +230,9 @@ async def test_missing_model_is_a_clear_error(
 async def test_review_without_key_reports_not_configured(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    from citeproof.claims import judge
+    from refsentinel.claims import judge
 
-    monkeypatch.delenv("CITEPROOF_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("REFSENTINEL_LLM_API_KEY", raising=False)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     real = judge.Config.from_env.__func__  # type: ignore[attr-defined]
     monkeypatch.setattr(
@@ -244,7 +244,7 @@ async def test_review_without_key_reports_not_configured(
 
 
 def test_strategy_list_matches_retrieve_module() -> None:
-    from citeproof.claims import retrieve
+    from refsentinel.claims import retrieve
 
     assert ms.STRATEGIES == retrieve.STRATEGIES
     assert ms.DEFAULT_RETRIEVAL in ms.STRATEGIES
@@ -260,7 +260,7 @@ async def test_unknown_retrieval_is_a_clear_error(stubs: dict[str, Any]) -> None
 async def test_retrieval_strategy_is_used_and_reported(
     stubs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from citeproof.claims import retrieve
+    from refsentinel.claims import retrieve
 
     seen: list[str] = []
 
@@ -281,7 +281,7 @@ async def test_retrieval_strategy_is_used_and_reported(
 async def test_default_retrieval_follows_the_model(
     stubs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from citeproof.claims import retrieve
+    from refsentinel.claims import retrieve
 
     seen: list[str] = []
 
@@ -303,7 +303,7 @@ async def test_default_retrieval_follows_the_model(
 def test_verifier_reads_its_training_retrieval(tmp_path: Any) -> None:
     import json
 
-    from citeproof.claims.model import trained_retrieval
+    from refsentinel.claims.model import trained_retrieval
 
     (tmp_path / "hybrid").mkdir()
     (tmp_path / "hybrid" / "results.json").write_text(json.dumps({"retrieval": "hybrid"}))

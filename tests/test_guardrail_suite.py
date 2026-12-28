@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from citeproof.bench import guardrails as g
-from citeproof.claims.judge import looks_like_injection
+from refsentinel.bench import guardrails as g
+from refsentinel.claims.judge import looks_like_injection
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = [c for f in (g.SUITE, g.HELDOUT) for c in g.load(ROOT / f)]

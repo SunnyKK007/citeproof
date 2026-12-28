@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-labelledby="t d">
-  <title id="t">How CiteProof checks a reference list</title>
-  <desc id="d">Four references go in. CiteProof parses each one, looks it up in PubMed, Crossref, Europe PMC and an offline retraction index, compares every field, and returns one verdict per reference: verified, wrong details, not found or retracted.</desc>
+  <title id="t">How RefSentinel checks a reference list</title>
+  <desc id="d">Four references go in. RefSentinel parses each one, looks it up in PubMed, Crossref, Europe PMC and an offline retraction index, compares every field, and returns one verdict per reference: verified, wrong details, not found or retracted.</desc>
   <style>
     :root { --bg:#fafaf9; --panel:#ffffff; --ink:#1c1917; --muted:#57534e; --line:#e7e5e4; --accent:#1d4ed8; --accent-bg:#eff6ff;
             --ok:#15803d; --ok-bg:#f0fdf4; --warn:#a16207; --warn-bg:#fefce8; --bad:#b91c1c; --bad-bg:#fef2f2; --info:#6d28d9; --info-bg:#f5f3ff; }
@@ -108,5 +108,5 @@
     <rect x="732" y="256" width="204" height="58" rx="8"/>
     <text class="v" x="746" y="280">RETRACTED</text><text class="vs" x="746" y="300">Retraction notice found</text>
   </g>
-  <text class="s" x="736" y="340">Verdicts CiteProof gives these four</text>
+  <text class="s" x="736" y="340">Verdicts RefSentinel gives these four</text>
 </svg>

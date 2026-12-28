@@ -10,10 +10,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from citeproof.http import Cache, HttpClient, RateLimiter, UpstreamError, backoff, bucket_for
-from citeproof.parse import parse_reference
-from citeproof.resolve import check_reference, gather_candidates
-from citeproof.sources import crossref, doiorg, europepmc, pubmed
+from refsentinel.http import Cache, HttpClient, RateLimiter, UpstreamError, backoff, bucket_for
+from refsentinel.parse import parse_reference
+from refsentinel.resolve import check_reference, gather_candidates
+from refsentinel.sources import crossref, doiorg, europepmc, pubmed
 
 
 def client(handler, tmp_path: Path | None = None) -> HttpClient:  # type: ignore[no-untyped-def]
@@ -48,7 +48,7 @@ async def test_limiter_returns_cancelled_slot() -> None:
 
 
 async def test_retries_then_raises_clean_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("citeproof.http.backoff", lambda *_: 0.0)
+    monkeypatch.setattr("refsentinel.http.backoff", lambda *_: 0.0)
     calls = 0
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -64,7 +64,7 @@ async def test_retries_then_raises_clean_error(monkeypatch: pytest.MonkeyPatch) 
 
 
 async def test_html_maintenance_page_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("citeproof.http.backoff", lambda *_: 0.0)
+    monkeypatch.setattr("refsentinel.http.backoff", lambda *_: 0.0)
     replies = iter([httpx.Response(200, text="<html>down</html>"), httpx.Response(200, json={})])
     http = client(lambda req: next(replies))
     assert await http.get_json("https://www.ebi.ac.uk/x") == {}
@@ -145,7 +145,7 @@ async def test_pubmed_summaries_are_batched() -> None:
 
 
 async def test_failed_sources_are_named(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("citeproof.http.backoff", lambda *_: 0.0)
+    monkeypatch.setattr("refsentinel.http.backoff", lambda *_: 0.0)
     http = client(lambda req: httpx.Response(400))
     ref = parse_reference("Smith J. A paper about things that matter. Lancet. 2020;1:1-2.")
     found = await gather_candidates(http, ref)
@@ -311,7 +311,7 @@ async def test_doi_registry_lookup() -> None:
 def test_redaction_keeps_numeric_log_args() -> None:
     import logging
 
-    from citeproof.http import _redactor
+    from refsentinel.http import _redactor
 
     rec = logging.LogRecord(
         "httpx",

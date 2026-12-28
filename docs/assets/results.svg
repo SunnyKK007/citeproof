@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="t d">
-  <title id="t">CiteProof results at a glance</title>
-  <desc id="d">Left: on 763 test references, CiteProof flagged 98.9 percent of flawed references and 100 percent of retracted papers, wrongly warned about 6.3 percent of correct references and called 0.7 percent of real papers not found. Right: in about four out of five chatbot answers, at least one cited paper could not be found: gpt-oss-120b 81.0 percent, Qwen3.8-27B 78.5 percent, gpt-oss-20b 81.7 percent of the answers it wrote.</desc>
+  <title id="t">RefSentinel results at a glance</title>
+  <desc id="d">Left: on 763 test references, RefSentinel flagged 98.9 percent of flawed references and 100 percent of retracted papers, wrongly warned about 6.3 percent of correct references and called 0.7 percent of real papers not found. Right: in about four out of five chatbot answers, at least one cited paper could not be found: gpt-oss-120b 81.0 percent, Qwen3.8-27B 78.5 percent, gpt-oss-20b 81.7 percent of the answers it wrote.</desc>
   <style>
     :root { --bg:#fafaf9; --ink:#1c1917; --muted:#57534e; --line:#e7e5e4; --track:#efedeb; --good:#15803d; --low:#1d4ed8; --bad:#b91c1c; }
     @media (prefers-color-scheme: dark) {
@@ -47,7 +47,7 @@
 
   <!-- right: chatbots -->
   <text class="h" x="508" y="40">Chatbot answers citing a paper that</text>
-  <text class="h" x="508" y="60">CiteProof could not find</text>
+  <text class="h" x="508" y="60">RefSentinel could not find</text>
   <text class="sub" x="508" y="80">200 biomedical prompts per model, December 2026</text>
 
   <text class="lab" x="508" y="120">gpt-oss-120b (Groq)</text>

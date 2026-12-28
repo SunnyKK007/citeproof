@@ -51,7 +51,7 @@ Selected on dev: hybrid (RRF). Test reported once.
 
 Models: BAAI/bge-small-en-v1.5 (MIT), cross-encoder/ms-marco-MiniLM-L6-v2 and -L12-v2
 (Apache-2.0), pinned revisions, safetensors only. Reproduce with
-`python -m citeproof.claims.retrieval_bench` and `--verifier bm25 hybrid rerank:minilm-l6`.
+`python -m refsentinel.claims.retrieval_bench` and `--verifier bm25 hybrid rerank:minilm-l6`.
 
 ## Retrained on hybrid evidence (Kaggle T4, same seed, data and hyperparameters)
 
@@ -73,4 +73,4 @@ to the model, test macro-F1 is about 0.49, the same as with retrieval. Retrieval
 bottleneck; deciding MISREPRESENTS is (test F1 0.24 BM25 model, 0.21 hybrid model).
 The hybrid checkpoint is kept in `models/claim-verifier-hybrid` (results.json records
 `retrieval: hybrid`, so `check_claim` serves it hybrid evidence if selected with
-CITEPROOF_VERIFIER).
+REFSENTINEL_VERIFIER).

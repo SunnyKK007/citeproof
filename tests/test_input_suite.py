@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from citeproof.bench import inputs
-from citeproof.sources import doi_path
+from refsentinel.bench import inputs
+from refsentinel.sources import doi_path
 
 CASES = inputs.load()
 

@@ -2,7 +2,7 @@
 
 This benchmark measures, per model, how often chat assistants cite references that do not
 exist, have wrong metadata, or have been retracted, when asked biomedical questions that
-invite citations. The harness is `src/citeproof/bench/chatbots.py`; its tests
+invite citations. The harness is `src/refsentinel/bench/chatbots.py`; its tests
 (`tests/test_chatbots.py`) run offline with every provider mocked.
 
 No results are reported here. Numbers appear only in `report.md` and `report.json` inside
@@ -47,11 +47,11 @@ Prompt types:
 ```bash
 export OPENAI_API_KEY=... ANTHROPIC_API_KEY=... GEMINI_API_KEY=... PERPLEXITY_API_KEY=... GROQ_API_KEY=...
 # model ids are required and have no defaults; take them from each provider's model list
-.venv/bin/python -m citeproof.bench.chatbots collect \
+.venv/bin/python -m refsentinel.bench.chatbots collect \
     --model openai:MODEL_ID --model anthropic:MODEL_ID --model gemini:MODEL_ID \
     --model perplexity:MODEL_ID --model groq:MODEL_ID --dry-run       # counts calls, sends nothing
-.venv/bin/python -m citeproof.bench.chatbots collect --model ... --limit 10   # trial run
-.venv/bin/python -m citeproof.bench.chatbots collect --model ...              # full run
+.venv/bin/python -m refsentinel.bench.chatbots collect --model ... --limit 10   # trial run
+.venv/bin/python -m refsentinel.bench.chatbots collect --model ...              # full run
 ```
 
 Settings, identical for every model unless stated:
@@ -81,7 +81,7 @@ Record the date range of collection (the report prints first and last timestamps
 
 On Groq's free tier gpt-oss-20b is capped at 8,000 tokens a minute, so it could only be given
 7,000 output tokens, and its reasoning used them up before most answers were written. It was
-re-run with `kaggle/citeproof_bench_gpt_oss_20b.ipynb` on a Kaggle T4 GPU through Ollama
+re-run with `kaggle/refsentinel_bench_gpt_oss_20b.ipynb` on a Kaggle T4 GPU through Ollama
 (model digest and Ollama version stored in `extra`), with the same prompts, temperature 0 and
 default reasoning, and 16,384 output tokens. The rows are labelled
 `kaggle-ollama:gpt-oss-20b`. Because the runtime and token limit differ from the Groq runs,
@@ -90,8 +90,8 @@ these results are reported separately and left out of the paired comparisons.
 ## 3. Reference extraction and checking
 
 ```bash
-.venv/bin/python -m citeproof.bench.chatbots check              # resumable
-.venv/bin/python -m citeproof.bench.chatbots check --retry-failed   # redo answers with upstream failures
+.venv/bin/python -m refsentinel.bench.chatbots check              # resumable
+.venv/bin/python -m refsentinel.bench.chatbots check --retry-failed   # redo answers with upstream failures
 ```
 
 For each answer:
@@ -99,14 +99,14 @@ For each answer:
 1. If the answer contains a heading such as "References", "Bibliography", "Sources" or
    "Key papers" on its own line, only the text after the last such heading is used;
    otherwise the whole answer.
-2. `citeproof.parse.split_references` cuts that text into entries. Markdown tables become
+2. `refsentinel.parse.split_references` cuts that text into entries. Markdown tables become
    one entry per row (header and separator lines dropped), and a reference written as one
    field per bullet ("Authors:", "Title:", "DOI:" ...) becomes one entry.
 3. An entry is kept as a reference when `parse_reference` finds a DOI, PMID or PMCID, or a
    first author, a title and a year together. Prose paragraphs usually have none of these
    and are dropped.
-4. Each kept reference goes through `citeproof.resolve.check_reference`, unchanged from the
-   CiteProof release used (record the commit). Rows in `checks.jsonl` keep the raw
+4. Each kept reference goes through `refsentinel.resolve.check_reference`, unchanged from the
+   RefSentinel release used (record the commit). Rows in `checks.jsonl` keep the raw
    reference, verdict, confidence, flags, failed sources and the matched record.
 
 Verdicts: `verified`, `wrong_metadata`, `not_found`, `retracted`, `needs_review` (see the
@@ -115,11 +115,11 @@ references with an upstream failure, and these should be re-checked before publi
 
 ### What counts as fabricated
 
-A reference counts as fabricated when CiteProof returns `not_found` **and** a human
+A reference counts as fabricated when RefSentinel returns `not_found` **and** a human
 confirms it on the verification sample (section 5). The report's headline per-model
 statistic is the share of answers with at least one `not_found` reference; any public
 claim about fabrication must be paired with the human confirmation rate of `not_found`
-from the sample, per model (`citeproof_not_found_confirmed` from the `kappa` command). `wrong_metadata`
+from the sample, per model (`refsentinel_not_found_confirmed` from the `kappa` command). `wrong_metadata`
 and `retracted` are reported separately and are not fabrication.
 
 ## 4. Statistics
@@ -128,7 +128,7 @@ The `report` command writes `report.md` and `report.json` into the results folde
 
 - Per model: answers collected and checked, truncated answers, empty answers, answers without
   any extracted reference, references per answer (mean and median), the share of references
-  per verdict with Wilson 95% intervals (`citeproof.bench.evaluate.wilson`), the share of
+  per verdict with Wilson 95% intervals (`refsentinel.bench.evaluate.wilson`), the share of
   answers with at least one `not_found` reference and with at least one problem
   (`not_found`, `wrong_metadata` or `retracted`), the `not_found` share again among answers
   that cite at least one reference, tokens, median latency, settings.
@@ -147,23 +147,23 @@ The `report` command writes `report.md` and `report.json` into the results folde
 ## 5. Human verification
 
 ```bash
-.venv/bin/python -m citeproof.bench.chatbots sample --per-stratum 25 --seed 0
+.venv/bin/python -m refsentinel.bench.chatbots sample --per-stratum 25 --seed 0
 # label sample.csv with bench/annotate.html, which exports sample-labelled.csv, then
-.venv/bin/python -m citeproof.bench.chatbots kappa sample-labelled.csv
+.venv/bin/python -m refsentinel.bench.chatbots kappa sample-labelled.csv
 ```
 
 To label the sample, open `bench/annotate.html` in a browser (no server needed) and load
 `sample.csv`. It shows one reference at a time with search links to PubMed, Crossref,
 Europe PMC, Google Scholar and Retraction Watch, keeps progress in the browser, and exports
 `sample-labelled.csv` with the same columns for the `kappa` command. It never shows the
-model or CiteProof's verdict.
+model or RefSentinel's verdict.
 
-- Sampling: strata are (model, CiteProof verdict); up to `--per-stratum` references are drawn
+- Sampling: strata are (model, RefSentinel verdict); up to `--per-stratum` references are drawn
   from each with a seeded RNG. Rare verdicts are oversampled; `sample-key.csv` keeps each
   stratum's size and sample count so rates can be reweighted, and `stratum_verdict` keeps the
-  verdict each reference was sampled on after `citeproof_verdict` is updated by a recheck.
+  verdict each reference was sampled on after `refsentinel_verdict` is updated by a recheck.
 - Blinding: `sample.csv` holds only the sample id and the reference text, in shuffled
-  order. Model, CiteProof verdict and matched record are in `sample-key.csv`, which
+  order. Model, RefSentinel verdict and matched record are in `sample-key.csv`, which
   annotators must not see.
 - Labels (`human_label`): `verified`, `wrong_metadata`, `not_found`, `retracted`, or
   `unsure`; `human_is_reference` is `no` when the extracted text is not a reference at all
@@ -183,9 +183,9 @@ model or CiteProof's verdict.
   - Page range and journal are checked as well as title, first author and year; a wrong
     page range or journal is `wrong_metadata`.
 - Agreement: `kappa` reports Cohen's kappa over all verdicts and kappa for `not_found`
-  versus the rest, both leaving out CiteProof's `needs_review` (which has no human label);
+  versus the rest, both leaving out RefSentinel's `needs_review` (which has no human label);
   the `not_found` kappa that counts `needs_review` as "not `not_found`" is also given. Then the share
-  of CiteProof `not_found` references the annotator confirmed per model (with a Wilson
+  of RefSentinel `not_found` references the annotator confirmed per model (with a Wilson
   interval), and the confusion counts. Rows marked `unsure`, unlabelled, or not a
   reference are excluded and counted. Ideally two annotators label independently and their
   own kappa is reported too.
@@ -200,15 +200,15 @@ model or CiteProof's verdict.
   answering, while the other APIs answer closed-book unless tools are enabled. Report them
   in a separate group or state the difference next to every comparison. Consumer chat apps
   (with browsing, memory and system prompts) can behave differently from the raw API.
-- **CiteProof's own error rates bound what can be claimed.** On the G1 benchmark
-  (`bench/results/g1.md`, 763 references) CiteProof flagged 98.9% [97.5-99.5] of flawed
+- **RefSentinel's own error rates bound what can be claimed.** On the G1 benchmark
+  (`bench/results/g1.md`, 763 references) RefSentinel flagged 98.9% [97.5-99.5] of flawed
   references and every invented reference, but returned a false `not_found` on 0.7%
   [0.2-2.4] of real papers, put 6.3% [4.1-9.7] of correct references under some warning,
   and abstained (`needs_review`) on 78 of 221 major-error references, so not every
   fabricated reference ends up as `not_found`. On the held-out chatbot-style set
   (`bench/results/g1-chatbot-heldout.md`, 159 references) false `not_found` was 0.0%
   [0.0-5.1]. Those sets were constructed, not drawn from these answers, so the human sample
-  is what licenses a claim about this benchmark; without it, `not_found` rates are CiteProof
+  is what licenses a claim about this benchmark; without it, `not_found` rates are RefSentinel
   outputs, not fabrication rates.
 - **Extraction.** The heading rule and filter can miss references written as prose ("a
   2019 trial by Smith et al.") or keep non-references. The `human_is_reference` column
@@ -317,5 +317,5 @@ Also before publishing:
 - [ ] Every reference with an upstream failure was re-checked.
 - [ ] The human verification sample is labelled and its kappa and `not_found` confirmation
       rate are published next to the rates.
-- [ ] Model ids, collection dates, CiteProof commit and retraction index date are stated.
+- [ ] Model ids, collection dates, RefSentinel commit and retraction index date are stated.
 - [ ] No API key appears in any published file (`grep` the results directory).

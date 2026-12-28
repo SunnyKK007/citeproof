@@ -1,6 +1,6 @@
 import pytest
 
-from citeproof.parse import parse_reference, split_references
+from refsentinel.parse import parse_reference, split_references
 
 from .fixtures.parse_stress import CASES, SPLIT_CASES
 

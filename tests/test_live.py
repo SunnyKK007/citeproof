@@ -2,9 +2,9 @@
 
 import pytest
 
-from citeproof.http import HttpClient
-from citeproof.models import Verdict
-from citeproof.resolve import check_reference
+from refsentinel.http import HttpClient
+from refsentinel.models import Verdict
+from refsentinel.resolve import check_reference
 
 pytestmark = pytest.mark.live
 

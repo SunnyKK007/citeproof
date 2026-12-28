@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from citeproof.api import MAX_UPLOAD_BYTES, app
-from citeproof.extract import UnsupportedFile, file_text, references_section
+from refsentinel.api import MAX_UPLOAD_BYTES, app
+from refsentinel.extract import UnsupportedFile, file_text, references_section
 
 PDF = Path(__file__).parent / "fixtures" / "paper.pdf"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"

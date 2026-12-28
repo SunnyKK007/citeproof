@@ -10,8 +10,8 @@ import httpx
 import pytest
 import respx
 
-from citeproof.claims import judge as J
-from citeproof.claims import synth as S
+from refsentinel.claims import judge as J
+from refsentinel.claims import synth as S
 
 CFG = J.Config("test-key", "https://llm.test/v1", "openai/gpt-oss-120b")
 URL = "https://llm.test/v1/chat/completions"

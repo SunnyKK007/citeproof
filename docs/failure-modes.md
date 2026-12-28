@@ -1,6 +1,6 @@
-# Citation failure modes CiteProof tests for
+# Citation failure modes RefSentinel tests for
 
-Patterns documented in studies of LLM-generated references, with the verdict CiteProof should give. Each row has an offline test in `tests/test_scenarios.py`.
+Patterns documented in studies of LLM-generated references, with the verdict RefSentinel should give. Each row has an offline test in `tests/test_scenarios.py`.
 
 | Pattern | Example | Expected | Evidence |
 |---|---|---|---|
@@ -19,6 +19,6 @@ Patterns documented in studies of LLM-generated references, with the verdict Cit
 
 ## Added after live testing (2026-12-08)
 
-- **Unregistered DOI:** an invented DOI in a real-looking format (for example `10.1038/s41587-021-...`) matches nothing. CiteProof now asks the Handle System, which knows every registration agency; "not registered anywhere" raises confidence that the reference is fabricated (`doi_not_registered`).
+- **Unregistered DOI:** an invented DOI in a real-looking format (for example `10.1038/s41587-021-...`) matches nothing. RefSentinel now asks the Handle System, which knows every registration agency; "not registered anywhere" raises confidence that the reference is fabricated (`doi_not_registered`).
 - **Real DOI outside the indexes:** arXiv and Zenodo DOIs are registered with DataCite, not Crossref. Such a reference is real even when no index has it, so it is reported as "check by hand" (`doi_outside_index`), never "not found".
 - **Later repost of a real paper:** "Attention is all you need" (2017) has no Crossref record, but a 2025 repost does. Matching the repost used to report "wrong year". Now a year-only difference against a preprint or repost is "check by hand" (`preprint_only`).

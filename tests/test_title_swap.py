@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from citeproof.models import PaperRecord, ParsedReference
-from citeproof.resolve import diffs, title_word_swap
+from refsentinel.models import PaperRecord, ParsedReference
+from refsentinel.resolve import diffs, title_word_swap
 
 REAL = "Bacterial glutathione: a sacrificial defense against chlorine compounds"
 

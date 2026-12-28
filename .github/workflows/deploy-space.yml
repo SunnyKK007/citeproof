@@ -1,7 +1,7 @@
 name: deploy-space
 # Push the app to a Hugging Face Space (Docker SDK). Manual only. Needs repository secrets
-# HF_TOKEN (a write token) and HF_SPACE (e.g. "your-name/citeproof"). Optionally set the
-# Space variable CITEPROOF_VERIFIER_REPO to a Hub model repo holding the claim verifier,
+# HF_TOKEN (a write token) and HF_SPACE (e.g. "your-name/refsentinel"). Optionally set the
+# Space variable REFSENTINEL_VERIFIER_REPO to a Hub model repo holding the claim verifier,
 # and the Space secret GROQ_API_KEY to enable the LLM second opinion.
 on:
   workflow_dispatch:

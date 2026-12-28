@@ -1,8 +1,8 @@
 """Offline tests for scoring and verdicts. No network: candidates are built by hand."""
 
-from citeproof.models import PaperRecord, Verdict
-from citeproof.parse import parse_reference
-from citeproof.resolve import author_eq, judge, title_similarity
+from refsentinel.models import PaperRecord, Verdict
+from refsentinel.parse import parse_reference
+from refsentinel.resolve import author_eq, judge, title_similarity
 
 ALPHAFOLD = PaperRecord(
     source="crossref",

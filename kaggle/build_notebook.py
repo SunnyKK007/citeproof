@@ -6,8 +6,8 @@ trains exactly the code in this repository.
     python kaggle/build_notebook.py --v2                # v2: + HealthVer + synthetic negatives
     python kaggle/build_notebook.py --synth             # synthetic hard negatives on a GPU
 
---v2 writes only kaggle/citeproof_claim_verifier_v2.ipynb and --synth only
-kaggle/citeproof_synth_hard_negatives.ipynb; neither touches the other notebooks.
+--v2 writes only kaggle/refsentinel_claim_verifier_v2.ipynb and --synth only
+kaggle/refsentinel_synth_hard_negatives.ipynb; neither touches the other notebooks.
 """
 
 import argparse
@@ -25,7 +25,7 @@ HYBRID = RETRIEVAL == "hybrid"
 NAME = "claim-verifier-hybrid" if HYBRID else "claim-verifier"
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src" / "citeproof" / "claims"
+SRC = ROOT / "src" / "refsentinel" / "claims"
 FILES = ["__init__.py", "bm25.py", "datasets.py", "model.py", "train.py"]
 if HYBRID:
     FILES.append("retrieve.py")
@@ -61,24 +61,24 @@ def build_v2() -> Path:
         files.append("retrieve.py")
     env = (
         "cd /kaggle/working\n"
-        "export PYTHONPATH=/kaggle/working/src CITEPROOF_DATA=/kaggle/working/data/raw\n"
+        "export PYTHONPATH=/kaggle/working/src REFSENTINEL_DATA=/kaggle/working/data/raw\n"
         "export TOKENIZERS_PARALLELISM=false HF_HUB_DISABLE_TELEMETRY=1\n"
     )
     cells = [
         md(f"""
-# CiteProof: train the claim-support verifier, v2
+# RefSentinel: train the claim-support verifier, v2
 
 Fine-tunes BioLinkBERT-base to decide whether a cited paper **supports**, **misrepresents**
 or is **unrelated** to a claim. v2 trains on SciFact train + **HealthVer train** +
 Citation-Integrity train + **synthetic hard negatives** (claims rewritten by an open LLM
 with one named distortion, kept only when an independent second call did not judge them
-supported; built from training examples only by `python -m citeproof.claims.synth`, e.g. with
-Qwen3-14B in `citeproof_synth_hard_negatives.ipynb`; the model is recorded on every row). Model selection and temperature scaling stay on
+supported; built from training examples only by `python -m refsentinel.claims.synth`, e.g. with
+Qwen3-14B in `refsentinel_synth_hard_negatives.ipynb`; the model is recorded on every row). Model selection and temperature scaling stay on
 Citation-Integrity dev. Reported, never used for selection: SciFact dev, Citation-Integrity
 test, HealthVer dev (every epoch) and HealthVer test. Evidence retrieval: {RETRIEVAL}.
 
 **Before running:**
-1. Run `citeproof_synth_hard_negatives.ipynb` first. Then here: **Add Input > Your Work >**
+1. Run `refsentinel_synth_hard_negatives.ipynb` first. Then here: **Add Input > Your Work >**
    that notebook, so its `hard_negatives.jsonl` output is an input.
 2. The training data (SciFact, Citation-Integrity, HealthVer) is downloaded from the original
    sources at pinned versions if it is not attached; an attached copy is used instead.
@@ -116,7 +116,7 @@ def _walk(root):
 
 # Kaggle normally unpacks an uploaded zip, but a zip inside the upload stays packed: unpack it.
 for z in [p for p in _walk("/kaggle/input") if p.suffix == ".zip"]:
-    dest = Path("/tmp/citeproof/unzipped") / z.stem
+    dest = Path("/tmp/refsentinel/unzipped") / z.stem
     if not dest.exists():
         print("unpacking", z)
         zipfile.ZipFile(z).extractall(dest)
@@ -149,7 +149,7 @@ _downloaded = []
 def _download():
     if _downloaded:
         return
-    base = Path("/tmp/citeproof/download")
+    base = Path("/tmp/refsentinel/download")
     print("data not found in the inputs: downloading from the original sources")
     for rel, url in SOURCES.items():
         dst = base / rel
@@ -206,21 +206,21 @@ assert kept, "the synthetic file has no kept items"
 """),
         code("""
 import os
-os.makedirs("/kaggle/working/src/citeproof/claims", exist_ok=True)
-open("/kaggle/working/src/citeproof/__init__.py", "w").close()
+os.makedirs("/kaggle/working/src/refsentinel/claims", exist_ok=True)
+open("/kaggle/working/src/refsentinel/__init__.py", "w").close()
 """),
     ]
     for f in files:
         body = (SRC / f).read_text()
-        cells.append(code(f"%%writefile /kaggle/working/src/citeproof/claims/{f}\n{body}"))
+        cells.append(code(f"%%writefile /kaggle/working/src/refsentinel/claims/{f}\n{body}"))
     cells += [
         code(
             "%%bash\n"
             + env
             + """python - <<'PY'
 from collections import Counter
-from citeproof.claims import datasets as D
-from citeproof.claims.train import load_synthetic
+from refsentinel.claims import datasets as D
+from refsentinel.claims.train import load_synthetic
 jobs = [(D.scifact, ["train", "dev"]), (D.citation_integrity, ["train", "dev", "test"]),
         (D.healthver, ["train", "dev", "test"])]
 for f, splits in jobs:
@@ -236,8 +236,8 @@ PY
             "%%bash\n"
             + env
             + "export PYTHONWARNINGS=ignore TRANSFORMERS_VERBOSITY=error HF_HUB_VERBOSITY=error\n"
-            + "export CITEPROOF_EMBED_CACHE=2000000\n"
-            + f"python -u -m citeproof.claims.train --out /kaggle/working/{name} --epochs 3 "
+            + "export REFSENTINEL_EMBED_CACHE=2000000\n"
+            + f"python -u -m refsentinel.claims.train --out /kaggle/working/{name} --epochs 3 "
             + f"--retrieval {RETRIEVAL} --healthver "
             + "--synthetic /kaggle/working/data/synthetic/hard_negatives.jsonl\n"
         ),
@@ -270,8 +270,8 @@ for split in splits:
         print(f"    {{lab:14s}} P {{c['precision']:.2f}}  R {{c['recall']:.2f}}  F1 {{c['f1-score']:.2f}}")
 """),
         md(f"""
-**Done.** Download `{name}.zip` from the Output panel, unzip it into `~/citeproof/models/`
-so the folder is `~/citeproof/models/{name}/`, and keep `results.json` (the numbers to
+**Done.** Download `{name}.zip` from the Output panel, unzip it into `~/refsentinel/models/`
+so the folder is `~/refsentinel/models/{name}/`, and keep `results.json` (the numbers to
 compare with v1: Citation-Integrity test macro-F1 0.488, HealthVer test 0.284).
 `synthetic_used.jsonl` records exactly which synthetic items this model saw.
 """),
@@ -286,7 +286,7 @@ compare with v1: Citation-Integrity test macro-F1 0.488, HealthVer test 0.284).
         "nbformat_minor": 5,
     }
     suffix = "_hybrid" if HYBRID else ""
-    out = ROOT / "kaggle" / f"citeproof_claim_verifier_v2{suffix}.ipynb"
+    out = ROOT / "kaggle" / f"refsentinel_claim_verifier_v2{suffix}.ipynb"
     out.write_text(json.dumps(nb, indent=1))
     return out
 
@@ -299,15 +299,15 @@ def build_synth() -> Path:
     synth.py runs unchanged against the local OpenAI-compatible server (provider "local")."""
     files = ["__init__.py", "bm25.py", "datasets.py", "judge.py", "synth.py"]
     env = (
-        "export PYTHONPATH=/kaggle/working/src CITEPROOF_DATA=/tmp/citeproof/raw\n"
-        f"export CITEPROOF_LOCAL_MODEL={SYNTH_MODEL}\n"
+        "export PYTHONPATH=/kaggle/working/src REFSENTINEL_DATA=/tmp/refsentinel/raw\n"
+        f"export REFSENTINEL_LOCAL_MODEL={SYNTH_MODEL}\n"
     )
     out = "/kaggle/working/hard_negatives.jsonl"
     cells = [
         md(f"""
-# CiteProof: synthetic hard negatives on a free Kaggle GPU
+# RefSentinel: synthetic hard negatives on a free Kaggle GPU
 
-Runs `python -m citeproof.claims.synth` (the code in this repository, embedded below) against
+Runs `python -m refsentinel.claims.synth` (the code in this repository, embedded below) against
 an open model served by [vLLM](https://docs.vllm.ai) inside this notebook, so no paid API is
 used. Model: `{SYNTH_MODEL}` (Apache-2.0), thinking turned off, JSON-schema output.
 
@@ -327,7 +327,7 @@ call the new claim supported, or the pair is dropped. Kept pairs are labelled MI
    about 5,460).
 4. For training, open the v2 notebook and **Add Input > Your Work >** this notebook, so it
    reads `hard_negatives.jsonl` straight from this output (also download a copy into
-   `~/citeproof/data/synthetic/`).
+   `~/refsentinel/data/synthetic/`).
 """),
         code("""
 !nvidia-smi --query-gpu=name,memory.total --format=csv
@@ -362,7 +362,7 @@ def _walk(root):
 
 # Kaggle normally unpacks an uploaded zip, but a zip inside the upload stays packed: unpack it.
 for z in [p for p in _walk("/kaggle/input") if p.suffix == ".zip"]:
-    dest = Path("/tmp/citeproof/unzipped") / z.stem
+    dest = Path("/tmp/refsentinel/unzipped") / z.stem
     if not dest.exists():
         print("unpacking", z)
         zipfile.ZipFile(z).extractall(dest)
@@ -395,7 +395,7 @@ _downloaded = []
 def _download():
     if _downloaded:
         return
-    base = Path("/tmp/citeproof/download")
+    base = Path("/tmp/refsentinel/download")
     print("data not found in the inputs: downloading from the original sources")
     for rel, url in SOURCES.items():
         dst = base / rel
@@ -419,7 +419,7 @@ def find(name, required=True):
                                   "panel lists your dataset (Add Input > Your Datasets).")
     return hits[0] if hits else None
 
-raw = Path("/tmp/citeproof/raw")
+raw = Path("/tmp/refsentinel/raw")
 links = {{
     raw / "scifact" / "data": find("claims_train.jsonl").parent,
     raw / "citint" / "Citation-Integrity-main" / "Data" / "multivers-format":
@@ -439,13 +439,13 @@ if prev and not Path("{out}").exists():
 """),
         code("""
 import os
-os.makedirs("/kaggle/working/src/citeproof/claims", exist_ok=True)
-open("/kaggle/working/src/citeproof/__init__.py", "w").close()
+os.makedirs("/kaggle/working/src/refsentinel/claims", exist_ok=True)
+open("/kaggle/working/src/refsentinel/__init__.py", "w").close()
 """),
     ]
     for f in files:
         body = (SRC / f).read_text()
-        cells.append(code(f"%%writefile /kaggle/working/src/citeproof/claims/{f}\n{body}"))
+        cells.append(code(f"%%writefile /kaggle/working/src/refsentinel/claims/{f}\n{body}"))
     cells += [
         code(f"""
 %%bash
@@ -465,7 +465,7 @@ tail -50 /tmp/vllm.log; echo "server did not start"; exit 1
             + env
             + "cd /kaggle/working\n"
             + "# Smoke test: 5 source examples, then look at the rows.\n"
-            + "python -u -m citeproof.claims.synth --provider local --limit 5 --concurrency 4 "
+            + "python -u -m refsentinel.claims.synth --provider local --limit 5 --concurrency 4 "
             + f"--out {out}\n"
             + f"tail -2 {out} | cut -c1-600\n"
         ),
@@ -474,7 +474,7 @@ tail -50 /tmp/vllm.log; echo "server did not start"; exit 1
             + env
             + "cd /kaggle/working\n"
             + "LIMIT=0  # source examples (0 = all); the sample is stable, so raising it extends it\n"
-            + "python -u -m citeproof.claims.synth --provider local --concurrency 16 "
+            + "python -u -m refsentinel.claims.synth --provider local --concurrency 16 "
             + f'--limit "$LIMIT" --out {out} 2>&1 | grep -v " done: " | tail -40\n'
         ),
         code(f"""
@@ -508,7 +508,7 @@ UNRELATED rather than MISREPRESENTS can be filtered out before training if wante
         "nbformat": 4,
         "nbformat_minor": 5,
     }
-    path = ROOT / "kaggle" / "citeproof_synth_hard_negatives.ipynb"
+    path = ROOT / "kaggle" / "refsentinel_synth_hard_negatives.ipynb"
     path.write_text(json.dumps(nb, indent=1))
     return path
 
@@ -539,7 +539,7 @@ pinned revision, about 5-10 extra minutes). Output: `claim-verifier-hybrid.zip`.
 cells = [
     md(
         """
-# CiteProof: train the claim-support verifier
+# RefSentinel: train the claim-support verifier
 
 Fine-tunes BioLinkBERT-base to decide whether a cited paper **supports**, **misrepresents**
 or is **unrelated** to a claim. Trains on SciFact + Citation-Integrity, picks the best epoch
@@ -584,22 +584,22 @@ ls -l scifact/data $D
 """),
     code("""
 import os
-os.makedirs("/kaggle/working/src/citeproof/claims", exist_ok=True)
-open("/kaggle/working/src/citeproof/__init__.py", "w").close()
+os.makedirs("/kaggle/working/src/refsentinel/claims", exist_ok=True)
+open("/kaggle/working/src/refsentinel/__init__.py", "w").close()
 """),
 ]
 for name in FILES:
     body = (SRC / name).read_text()
-    cells.append(code(f"%%writefile /kaggle/working/src/citeproof/claims/{name}\n{body}"))
+    cells.append(code(f"%%writefile /kaggle/working/src/refsentinel/claims/{name}\n{body}"))
 cells += [
     code("""
 %%bash
 cd /kaggle/working
-export PYTHONPATH=/kaggle/working/src CITEPROOF_DATA=/kaggle/working/data/raw
+export PYTHONPATH=/kaggle/working/src REFSENTINEL_DATA=/kaggle/working/data/raw
 export TOKENIZERS_PARALLELISM=false HF_HUB_DISABLE_TELEMETRY=1
 python - <<'PY'
 from collections import Counter
-from citeproof.claims import datasets as D
+from refsentinel.claims import datasets as D
 jobs = [(D.scifact, ["train", "dev"]), (D.citation_integrity, ["train", "dev", "test"])]
 for f, splits in jobs:
     for s in splits:
@@ -610,11 +610,11 @@ PY
     code("""
 %%bash
 cd /kaggle/working
-export PYTHONPATH=/kaggle/working/src CITEPROOF_DATA=/kaggle/working/data/raw
+export PYTHONPATH=/kaggle/working/src REFSENTINEL_DATA=/kaggle/working/data/raw
 export TOKENIZERS_PARALLELISM=false HF_HUB_DISABLE_TELEMETRY=1
 export PYTHONWARNINGS=ignore TRANSFORMERS_VERBOSITY=error HF_HUB_VERBOSITY=error
-export CITEPROOF_EMBED_CACHE=2000000
-python -u -m citeproof.claims.train --out /kaggle/working/NAME --epochs 3 --retrieval RETRIEVAL_VALUE
+export REFSENTINEL_EMBED_CACHE=2000000
+python -u -m refsentinel.claims.train --out /kaggle/working/NAME --epochs 3 --retrieval RETRIEVAL_VALUE
 """),
     code("""
 %%bash
@@ -644,7 +644,7 @@ for split in splits:
 """),
     md("""
 **Done.** Download `ZIPNAME` from the Output panel (right side), then unzip it into
-`~/citeproof/models/` so the folder is `~/citeproof/models/NAME/`.
+`~/refsentinel/models/` so the folder is `~/refsentinel/models/NAME/`.
 Also copy `results.json` from it; those are the numbers for the README.
 """),
 ]
@@ -664,6 +664,6 @@ text = text.replace("NAME.zip NAME", f"{NAME}.zip {NAME}").replace(
     "models/NAME/", f"models/{NAME}/"
 )
 suffix = "_hybrid" if HYBRID else ""
-out = ROOT / "kaggle" / f"citeproof_claim_verifier{suffix}.ipynb"
+out = ROOT / "kaggle" / f"refsentinel_claim_verifier{suffix}.ipynb"
 out.write_text(text)
 print("wrote", out)

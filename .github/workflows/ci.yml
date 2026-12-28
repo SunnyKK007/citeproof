@@ -23,7 +23,7 @@ jobs:
       - run: mypy src
       - run: pytest -q
       - name: G1 regression gate (recorded responses, no network)
-        run: python -m citeproof.bench.replay check
+        run: python -m refsentinel.bench.replay check
   live:
     # Real-API checks run nightly so pull requests never depend on upstream uptime.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -38,9 +38,9 @@ jobs:
       - run: pytest -q -m live -o addopts=""
         env:
           NCBI_API_KEY: ${{ secrets.NCBI_API_KEY }}
-          CITEPROOF_MAILTO: ${{ secrets.CITEPROOF_MAILTO }}
+          REFSENTINEL_MAILTO: ${{ secrets.REFSENTINEL_MAILTO }}
       - name: G1 drift check against the live APIs (5-point band)
-        run: python -m citeproof.bench.replay live | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python -m refsentinel.bench.replay live | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           NCBI_API_KEY: ${{ secrets.NCBI_API_KEY }}
-          CITEPROOF_MAILTO: ${{ secrets.CITEPROOF_MAILTO }}
+          REFSENTINEL_MAILTO: ${{ secrets.REFSENTINEL_MAILTO }}

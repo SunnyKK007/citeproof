@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from citeproof.claims import datasets, train
+from refsentinel.claims import datasets, train
 
 
 def ex(id: str, label: str = "SUPPORTS", source: str = "x") -> datasets.Example:

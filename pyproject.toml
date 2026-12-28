@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "citeproof-bio"
+name = "refsentinel"
 version = "0.1.1"
 description = "Check biomedical citations: does the paper exist, are the details right, and has it been retracted or corrected."
 readme = "README.md"
@@ -36,21 +36,21 @@ claims = ["torch>=2.2", "transformers>=4.44", "huggingface_hub>=0.24", "mcp>=2.3
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "ruff>=0.6", "mypy>=1.11", "fastapi>=0.115", "pypdf>=5", "mcp>=2.3,<3", "duckdb>=1.1", "pyarrow>=17"]
 
 [project.urls]
-Homepage = "https://github.com/SunnyKK007/citeproof"
-Source = "https://github.com/SunnyKK007/citeproof"
-Issues = "https://github.com/SunnyKK007/citeproof/issues"
+Homepage = "https://github.com/SunnyKK007/refsentinel"
+Source = "https://github.com/SunnyKK007/refsentinel"
+Issues = "https://github.com/SunnyKK007/refsentinel/issues"
 
 [project.scripts]
-citeproof = "citeproof.cli:main"
-citeproof-mcp = "citeproof.mcp_server:main"
-citeproof-pipeline = "citeproof.pipeline.__main__:main"
+refsentinel = "refsentinel.cli:main"
+refsentinel-mcp = "refsentinel.mcp_server:main"
+refsentinel-pipeline = "refsentinel.pipeline.__main__:main"
 
 [tool.hatch.build.targets.sdist]
 # code, tests and docs only: no benchmark outputs, gold data or generated training data
 include = ["src", "tests", "docs", "README.md", "LICENSE", "pyproject.toml"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/citeproof"]
+packages = ["src/refsentinel"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -68,14 +68,14 @@ extend-exclude = ["kaggle/*.ipynb"]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
-"src/citeproof/bench/evaluate.py" = ["E501"]  # markdown table rows
-"src/citeproof/bench/retraction_coverage.py" = ["E501"]  # markdown report rows
+"src/refsentinel/bench/evaluate.py" = ["E501"]  # markdown table rows
+"src/refsentinel/bench/retraction_coverage.py" = ["E501"]  # markdown report rows
 "kaggle/build_notebook.py" = ["E501"]  # shell commands inside notebook cell strings
 "tests/test_pipeline.py" = ["E501"]  # fixture XML and CSV rows
 "tests/test_guardrail_suite.py" = ["E501"]  # test sentences kept verbatim
 
 [[tool.mypy.overrides]]
-module = ["citeproof.claims.*"]
+module = ["refsentinel.claims.*"]
 disallow_untyped_calls = false  # transformers is untyped
 
 [tool.mypy]

@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import pytest
 
-from citeproof.models import PaperRecord, Verdict
-from citeproof.parse import parse_reference
-from citeproof.resolve import journal_eq, judge
-from citeproof.sources import pubmed
+from refsentinel.models import PaperRecord, Verdict
+from refsentinel.parse import parse_reference
+from refsentinel.resolve import journal_eq, judge
+from refsentinel.sources import pubmed
 
 AF = PaperRecord(
     source="crossref",

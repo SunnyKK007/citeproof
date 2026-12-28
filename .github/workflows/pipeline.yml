@@ -39,11 +39,11 @@ jobs:
           restore-keys: lake-silver-
       - name: Build lake
         env:
-          CITEPROOF_MAILTO: ${{ secrets.CITEPROOF_MAILTO }}
+          REFSENTINEL_MAILTO: ${{ secrets.REFSENTINEL_MAILTO }}
           PUBMED_FILES: ${{ inputs.pubmed_files || '3' }}
         run: |
           case "$PUBMED_FILES" in ''|*[!0-9]*|0*) echo "pubmed_files must be a number from 1"; exit 1;; esac
-          citeproof-pipeline run --pubmed-files "$PUBMED_FILES"
+          refsentinel-pipeline run --pubmed-files "$PUBMED_FILES"
       - name: Save lake
         if: success()
         uses: actions/cache/save@v4
@@ -55,7 +55,7 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          citeproof-pipeline status | tee -a "$GITHUB_STEP_SUMMARY"
+          refsentinel-pipeline status | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -70,6 +70,6 @@ jobs:
         run: |
           gh release view retraction-index >/dev/null 2>&1 || \
             gh release create retraction-index --title "Retraction index (daily)" \
-              --notes "Built daily by the pipeline workflow from Retraction Watch (via Crossref) and PubMed. Install with: citeproof-pipeline fetch-index"
+              --notes "Built daily by the pipeline workflow from Retraction Watch (via Crossref) and PubMed. Install with: refsentinel-pipeline fetch-index"
           cp data/lake/gold/quality.json quality.json
           gh release upload retraction-index data/lake/gold/retractions.sqlite quality.json --clobber

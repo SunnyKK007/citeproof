@@ -11,8 +11,8 @@ import httpx
 import pytest
 import respx
 
-from citeproof.claims import judge as J
-from citeproof.claims import synth as S
+from refsentinel.claims import judge as J
+from refsentinel.claims import synth as S
 
 from .test_synth import EVIDENCE, check_reply, is_rewrite, limiter, rewrite_reply, rows
 
@@ -21,13 +21,13 @@ NO_ENV_FILE = Path("/nonexistent/.env")
 
 def cfg_for(provider: str, monkeypatch: pytest.MonkeyPatch, **env: str) -> J.Config:
     for k in [
-        "CITEPROOF_LLM_API_KEY",
+        "REFSENTINEL_LLM_API_KEY",
         "GROQ_API_KEY",
         "OLLAMA_API_KEY",
-        "CITEPROOF_LLM_BASE_URL",
-        "CITEPROOF_LLM_MODEL",
-        "CITEPROOF_LOCAL_BASE_URL",
-        "CITEPROOF_LOCAL_MODEL",
+        "REFSENTINEL_LLM_BASE_URL",
+        "REFSENTINEL_LLM_MODEL",
+        "REFSENTINEL_LOCAL_BASE_URL",
+        "REFSENTINEL_LOCAL_MODEL",
     ]:
         monkeypatch.delenv(k, raising=False)
     for k, v in env.items():
@@ -59,7 +59,7 @@ def test_ollama_uses_its_own_key_never_the_groq_key(monkeypatch: pytest.MonkeyPa
 
 
 def test_local_needs_no_key_and_turns_thinking_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    cfg = cfg_for("local", monkeypatch, CITEPROOF_LOCAL_BASE_URL="http://gpu:9000/v1")
+    cfg = cfg_for("local", monkeypatch, REFSENTINEL_LOCAL_BASE_URL="http://gpu:9000/v1")
     assert cfg.base_url == "http://gpu:9000/v1" and cfg.model == "Qwen/Qwen3-14B-AWQ"
     body = J.chat_body(cfg, "s", "u", "n", {"type": "object"})
     assert body["chat_template_kwargs"] == {"enable_thinking": False}

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
-  <title id="t">CiteProof command-line demo</title>
-  <desc id="d">Running citeproof on four references prints one verdict each: verified, wrong details with the year and first page that differ, not found, and retracted, then a summary line.</desc>
+  <title id="t">RefSentinel command-line demo</title>
+  <desc id="d">Running refsentinel on four references prints one verdict each: verified, wrong details with the year and first page that differ, not found, and retracted, then a summary line.</desc>
   <style>
     text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; fill: #d6d3d1; white-space: pre; }
     .win { fill: #1c1917; stroke: #3a3532; }
@@ -24,9 +24,9 @@
   <rect class="win" x="0.5" y="0.5" width="959" height="399" rx="12"/>
   <path class="bar" d="M1 12 a11 11 0 0 1 11 -11 h936 a11 11 0 0 1 11 11 v22 h-958 z"/>
   <circle class="dot" cx="22" cy="18" r="5"/><circle class="dot" cx="40" cy="18" r="5"/><circle class="dot" cx="58" cy="18" r="5"/>
-  <text class="title" x="480" y="22" text-anchor="middle">citeproof examples/refs.txt</text>
+  <text class="title" x="480" y="22" text-anchor="middle">refsentinel examples/refs.txt</text>
 
-  <text x="24" y="62"><tspan class="p">$ </tspan><tspan class="c type">citeproof examples/refs.txt</tspan></text>
+  <text x="24" y="62"><tspan class="p">$ </tspan><tspan class="c type">refsentinel examples/refs.txt</tspan></text>
 
   <g class="l1"><text x="24" y="94"><tspan>[1] </tspan><tspan class="ok">VERIFIED</tspan><tspan class="m">  (confidence 1.00)</tspan></text>
     <text x="24" y="114"><tspan class="m">    found:   </tspan><tspan>Reduction in the incidence of type 2 diabetes ... (2002) doi:10.1056/nejmoa012512</tspan></text>

@@ -1,7 +1,7 @@
 name: release
 # Publish to PyPI when a version tag (v0.2.0, ...) is pushed. Uses PyPI trusted publishing:
 # no token is stored in GitHub. One-time setup on pypi.org: add a pending publisher for
-# project "citeproof-bio", owner SunnyKK007, repository citeproof, workflow release.yml,
+# project "refsentinel", owner SunnyKK007, repository refsentinel, workflow release.yml,
 # environment pypi.
 on:
   push:
@@ -26,8 +26,8 @@ jobs:
       - name: Install the wheel and run the CLI
         run: |
           python -m venv /tmp/v && /tmp/v/bin/pip install dist/*.whl
-          /tmp/v/bin/citeproof --help >/dev/null
-          /tmp/v/bin/python -c "from importlib import resources; assert resources.files('citeproof').joinpath('web/index.html').is_file()"
+          /tmp/v/bin/refsentinel --help >/dev/null
+          /tmp/v/bin/python -c "from importlib import resources; assert resources.files('refsentinel').joinpath('web/index.html').is_file()"
       - uses: actions/upload-artifact@v4
         with:
           name: dist

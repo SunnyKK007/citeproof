@@ -1,6 +1,6 @@
-# Model card: CiteProof claim verifier
+# Model card: RefSentinel claim verifier
 
-This card covers the claim-support part of CiteProof: a fine-tuned BioLinkBERT classifier (stage 1) and a guardrailed LLM judge (stage 2) that gives a second opinion on uncertain claims. The reference resolver is rule-based and is not covered here; its evaluation (G1) is described in [data-card.md](data-card.md).
+This card covers the claim-support part of RefSentinel: a fine-tuned BioLinkBERT classifier (stage 1) and a guardrailed LLM judge (stage 2) that gives a second opinion on uncertain claims. The reference resolver is rule-based and is not covered here; its evaluation (G1) is described in [data-card.md](data-card.md).
 
 Every number below names the file it comes from. Where the repo has no measurement, the card says so instead of giving a figure.
 
@@ -10,17 +10,17 @@ Every number below names the file it comes from. Where the repo has no measureme
 
 | Field | Value | Source |
 |---|---|---|
-| Task | Given a citing sentence (claim) and sentences from the cited paper, label SUPPORTS, MISREPRESENTS or UNRELATED | `src/citeproof/claims/__init__.py` |
+| Task | Given a citing sentence (claim) and sentences from the cited paper, label SUPPORTS, MISREPRESENTS or UNRELATED | `src/refsentinel/claims/__init__.py` |
 | Architecture | `BertForSequenceClassification`, 12 layers, hidden size 768, 12 attention heads, vocabulary 28,895, 3 output labels | `models/claim-verifier/config.json` |
-| Base model | `michiyasunaga/BioLinkBERT-base`, revision `a9e582bc5b87540b88661479ccdc4a96868f9c20` (Apache-2.0) | `models/claim-verifier/results.json`, `src/citeproof/claims/model.py` |
+| Base model | `michiyasunaga/BioLinkBERT-base`, revision `a9e582bc5b87540b88661479ccdc4a96868f9c20` (Apache-2.0) | `models/claim-verifier/results.json`, `src/refsentinel/claims/model.py` |
 | Input | Claim and top 8 evidence sentences joined, as one sentence pair, truncated `longest_first` to 512 tokens | `results.json` (`evidence_k: 8`, `max_len: 512`), `model.py` |
-| Evidence selection | BM25 over the cited text's sentences. The shipped checkpoint was trained on BM25 evidence and is served BM25 evidence by default | `src/citeproof/claims/datasets.py`, `model.py` (`trained_retrieval`) |
+| Evidence selection | BM25 over the cited text's sentences. The shipped checkpoint was trained on BM25 evidence and is served BM25 evidence by default | `src/refsentinel/claims/datasets.py`, `model.py` (`trained_retrieval`) |
 | Output | Label plus temperature-scaled probabilities for the three classes | `model.py` (`Verifier.predict`) |
 | Calibration | Temperature scaling, T = 1.35 | `models/claim-verifier/calibration.json` |
 | Label ids | 0 SUPPORTS, 1 MISREPRESENTS, 2 UNRELATED | `config.json` |
 | Code licence | MIT (repository) | `pyproject.toml` |
 
-Label definitions (`src/citeproof/claims/__init__.py`):
+Label definitions (`src/refsentinel/claims/__init__.py`):
 
 - **SUPPORTS**: the evidence backs the claim.
 - **MISREPRESENTS**: the evidence contradicts, overstates or does not substantiate the claim.
@@ -32,21 +32,21 @@ A second checkpoint trained on hybrid (BM25 plus embedding) evidence is kept in 
 
 | Field | Value | Source |
 |---|---|---|
-| Model | `openai/gpt-oss-120b` | `src/citeproof/claims/judge.py` (`DEFAULT_MODEL`), `bench/results/claims-cascade.json` |
+| Model | `openai/gpt-oss-120b` | `src/refsentinel/claims/judge.py` (`DEFAULT_MODEL`), `bench/results/claims-cascade.json` |
 | Provider | Groq, OpenAI-compatible chat-completions endpoint (`https://api.groq.com/openai/v1`); any compatible endpoint can be configured | `judge.py` |
 | Decoding | temperature 0, `reasoning_effort: low` for gpt-oss models, at most 2,048 completion tokens | `judge.py` |
 | Output | Strict JSON: evidence ids, verbatim quotes, one-sentence reason, then the label | `judge.py` (`SCHEMA`) |
 | Prompt version | `v2`; evaluated prompt hash `24b24a09ff0e` | `judge.py`, `bench/results/claims-cascade.md` |
-| Activation | Only when `CITEPROOF_LLM_API_KEY` or `GROQ_API_KEY` is set | `judge.py`, `README.md` |
+| Activation | Only when `REFSENTINEL_LLM_API_KEY` or `GROQ_API_KEY` is set | `judge.py`, `README.md` |
 
 ### Owner and version
 
-- Built by the CiteProof author as part of this repository. The checkpoint itself is not versioned in git: `models/` is listed in `.gitignore`.
+- Built by the RefSentinel author as part of this repository. The checkpoint itself is not versioned in git: `models/` is listed in `.gitignore`.
 - The `transformers` version that wrote the checkpoint is 5.20.2 (`config.json`).
 
 ## Intended use
 
-- **Primary use**: flag citing sentences that may not be supported by the paper they cite, so that a person (author, editor, reviewer) checks them before publication. Exposed as the `check_claim` tool of the MCP server (`src/citeproof/mcp_server.py`).
+- **Primary use**: flag citing sentences that may not be supported by the paper they cite, so that a person (author, editor, reviewer) checks them before publication. Exposed as the `check_claim` tool of the MCP server (`src/refsentinel/mcp_server.py`).
 - **Intended users**: authors and editors of biomedical manuscripts, and AI assistants checking their own citations through MCP, with a human reading the output.
 - **Intended input**: one English citing sentence (at most 2,000 characters, `mcp_server.py`) and the cited paper's abstract, given directly or fetched from Europe PMC by PMID or by a free-text reference.
 - **How to read the output**: as a triage signal with its evidence shown. The output always includes the sentences the model read and a `needs_review` flag. `needs_review: true` means a person should check.
@@ -72,7 +72,7 @@ Full provenance, licences and limitations of each set are in [data-card.md](data
 | Total training | | 3,060 | | `models/claim-verifier/results.json` (`train_examples`) |
 | Citation-Integrity dev | Epoch selection and temperature fitting | 316 | 185 / 70 / 61 | `results.json` (`citint_dev` supports) |
 
-Label mapping (`src/citeproof/claims/datasets.py`):
+Label mapping (`src/refsentinel/claims/datasets.py`):
 
 - SciFact: SUPPORT to SUPPORTS, CONTRADICT to MISREPRESENTS, no rationale to UNRELATED.
 - Citation-Integrity: ACCURATE to SUPPORTS; every error type (CONTRADICT, NOT_SUBSTANTIATE, OVERSIMPLIFY, MISQUOTE, INDIRECT, ETIQUETTE) to MISREPRESENTS; no annotated evidence or IRRELEVANT only to UNRELATED.
@@ -85,7 +85,7 @@ Evidence construction (`datasets.py`):
 
 ### Training procedure
 
-From `src/citeproof/claims/train.py` and `models/claim-verifier/results.json`:
+From `src/refsentinel/claims/train.py` and `models/claim-verifier/results.json`:
 
 | Setting | Value | Source |
 |---|---|---|
@@ -95,7 +95,7 @@ From `src/citeproof/claims/train.py` and `models/claim-verifier/results.json`:
 | Loss | Cross-entropy with inverse-frequency class weights | `train.py` |
 | Seed | 13 | `train.py` default |
 | Precision | fp16 mixed precision on CUDA | `train.py` |
-| Hardware | Kaggle, T4 GPU | `kaggle/citeproof_claim_verifier.ipynb`, `bench/results/claims-retrieval.md` |
+| Hardware | Kaggle, T4 GPU | `kaggle/refsentinel_claim_verifier.ipynb`, `bench/results/claims-retrieval.md` |
 | Training time | 293 s | `results.json` (`train_seconds`) |
 
 Dev macro-F1 by epoch (`results.json`, `history`):
@@ -233,7 +233,7 @@ Temperature scaling (Guo et al. 2017), one parameter fitted by grid search over 
 
 ## Two-stage design and guardrails
 
-### Decision rule in the shipped tool (`src/citeproof/mcp_server.py`)
+### Decision rule in the shipped tool (`src/refsentinel/mcp_server.py`)
 
 1. The verifier labels the claim.
 2. If the label is MISREPRESENTS or the calibrated confidence is below 0.5, the claim is "unsure".
@@ -243,7 +243,7 @@ Temperature scaling (Guo et al. 2017), one parameter fitted by grid search over 
 
 The cascade benchmark (`cascade.py`, `claims-cascade.md`) also evaluates a variant where a trusted judge label replaces the verifier's. That variant is a benchmark condition, not the shipped behaviour.
 
-### Judge guardrails (`src/citeproof/claims/judge.py`)
+### Judge guardrails (`src/refsentinel/claims/judge.py`)
 
 A judge verdict is trusted only if every check passes:
 
@@ -281,7 +281,7 @@ Both attack sets were written by the project author. This shows coverage of know
 - **Single claim, single source, text only.** No tables, figures, supplements or multi-paper citations.
 - **The LLM judge gave more false SUPPORTS than the verifier**: 28% vs 18% on routed dev claims and 20% vs 17% on routed test claims (`claims-cascade.md`), with overlapping intervals. Its output is advisory.
 - **The cascade barely moves test macro-F1** (0.493 vs 0.488 for the verifier alone). Abstaining on disagreement (0.525 on 73% of test) is only about +0.006 better than the verifier abstaining on its own low-confidence claims at the same coverage (0.519).
-- **No human-labelled evaluation of real CiteProof usage yet.** The project's own gold sets (G1, G4) were written by the author; a human-labelled set (G3) has not been built. All claim-verifier numbers come from public research datasets, not from claims made by CiteProof users or by chat assistants.
+- **No human-labelled evaluation of real RefSentinel usage yet.** The project's own gold sets (G1, G4) were written by the author; a human-labelled set (G3) has not been built. All claim-verifier numbers come from public research datasets, not from claims made by RefSentinel users or by chat assistants.
 - **Possible domain and publication biases**: training text is English-language biomedical literature (SciFact abstracts, Citation-Integrity articles). Performance on other languages, regions' journals, preprints or clinical guidelines has not been measured.
 
 ## Ethical considerations
@@ -289,7 +289,7 @@ Both attack sets were written by the project author. This shows coverage of know
 - **Risk of false accusation.** A MISREPRESENTS label is a prompt to check, not evidence of misconduct. Most MISREPRESENTS predictions on Citation-Integrity test are wrong (precision 0.219, `results.json`). The tool shows the evidence sentences and sets `needs_review` so a person decides.
 - **Over-trust of SUPPORTS.** A SUPPORTS label means the 8 retrieved sentences appear to back the claim. It says nothing about whether the cited study is sound, retracted or superseded. Retraction status comes from the resolver, not from this model.
 - **The judge never overrides the verifier** in the shipped tool, because on dev the LLM alone produced more false SUPPORTS (`mcp_server.py` docstring, `claims-cascade.md`).
-- **Data sent to a third party.** When an LLM key is set, the claim and the 8 evidence sentences are sent to the configured provider (Groq by default). In `full_text` mode this includes sentences from articles without an open licence: they are withheld from CiteProof's output, but they are still sent to the judge (`mcp_server.py`, `_review` is called before the text is withheld). Users with confidential manuscripts should not set an LLM key.
+- **Data sent to a third party.** When an LLM key is set, the claim and the 8 evidence sentences are sent to the configured provider (Groq by default). In `full_text` mode this includes sentences from articles without an open licence: they are withheld from RefSentinel's output, but they are still sent to the judge (`mcp_server.py`, `_review` is called before the text is withheld). Users with confidential manuscripts should not set an LLM key.
 - **API key handling.** The key is read from the environment or a git-ignored `.env` and is never logged, cached or written (`judge.py`).
 - **Publisher text.** Full-text sentences are shown verbatim only for Creative Commons or public-domain articles (`README.md`, `mcp_server.py`).
 - **Prompt injection.** Text in a paper or claim may try to steer the judge. The detector covers the author's attack sets (36/36 and 16/16, `guardrails.md`) but has not been red-teamed independently.
@@ -298,21 +298,21 @@ Both attack sets were written by the project author. This shows coverage of know
 
 ### Getting the checkpoint
 
-`models/` is git-ignored, so the checkpoint is not in the repository. Train it with the Kaggle notebook `kaggle/citeproof_claim_verifier.ipynb` (T4 GPU), which runs:
+`models/` is git-ignored, so the checkpoint is not in the repository. Train it with the Kaggle notebook `kaggle/refsentinel_claim_verifier.ipynb` (T4 GPU), which runs:
 
 ```bash
-python -m citeproof.claims.train --out models/claim-verifier --epochs 3 --retrieval bm25
+python -m refsentinel.claims.train --out models/claim-verifier --epochs 3 --retrieval bm25
 ```
 
-Training needs the raw datasets in `data/raw/` (see [data-card.md](data-card.md)) and `torch`, `transformers` and `scikit-learn`. Installing the `claims` extra (`pip install "citeproof-bio[claims]"`) brings `torch`, `transformers` and `huggingface_hub`; training also needs `scikit-learn`, which is not in any extra.
+Training needs the raw datasets in `data/raw/` (see [data-card.md](data-card.md)) and `torch`, `transformers` and `scikit-learn`. Installing the `claims` extra (`pip install "refsentinel[claims]"`) brings `torch`, `transformers` and `huggingface_hub`; training also needs `scikit-learn`, which is not in any extra.
 
 ### Through the MCP server
 
 ```bash
 pip install -e ".[mcp]"
-export CITEPROOF_VERIFIER=models/claim-verifier   # default
+export REFSENTINEL_VERIFIER=models/claim-verifier   # default
 export GROQ_API_KEY=...                           # optional: turns on the LLM reviewer
-citeproof-mcp
+refsentinel-mcp
 ```
 
 Call `check_claim` with a citing sentence and one of `abstract`, `pmid` or `reference`. Optional arguments: `review` (default true), `retrieval` (default: what the checkpoint was trained on, here `bm25`), `source` (`abstract` or `full_text`). The result has `label`, `confidence`, `probabilities`, `evidence`, `needs_review`, `reviewer` and `scope`.
@@ -320,8 +320,8 @@ Call `check_claim` with a citing sentence and one of `abstract`, `pmid` or `refe
 ### From Python
 
 ```python
-from citeproof.claims.model import Verifier
-from citeproof.mcp_server import select_evidence
+from refsentinel.claims.model import Verifier
+from refsentinel.mcp_server import select_evidence
 
 v = Verifier("models/claim-verifier")  # loads calibration.json and results.json
 evidence = select_evidence(claim, abstract_text, 8, v.retrieval)
@@ -334,12 +334,12 @@ Serve a checkpoint with the evidence strategy it was trained on (`Verifier.retri
 ### Reproducing the numbers
 
 ```bash
-python -m citeproof.claims.external                 # SciFact dev and HealthVer test
-python -m citeproof.claims.retrieval_bench          # retrieval comparison
-python -m citeproof.claims.cascade score --split dev
-python -m citeproof.claims.cascade judge --split dev   # needs an LLM key
-python -m citeproof.claims.cascade report
-python -m citeproof.bench.guardrails                # G4 injection suite
+python -m refsentinel.claims.external                 # SciFact dev and HealthVer test
+python -m refsentinel.claims.retrieval_bench          # retrieval comparison
+python -m refsentinel.claims.cascade score --split dev
+python -m refsentinel.claims.cascade judge --split dev   # needs an LLM key
+python -m refsentinel.claims.cascade report
+python -m refsentinel.bench.guardrails                # G4 injection suite
 ```
 
 ## Citation of upstream work

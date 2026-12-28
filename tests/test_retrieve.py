@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from citeproof.claims import retrieve as R
+from refsentinel.claims import retrieve as R
 
 SENTS = [
     "We enrolled 40,000 adults in 2001.",  # 0

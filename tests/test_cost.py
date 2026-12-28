@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from citeproof.claims import cost
+from refsentinel.claims import cost
 
 SMALL = [
     {"id": "a", "probs": [0.9, 0.05, 0.05]},  # confident SUPPORTS: not routed

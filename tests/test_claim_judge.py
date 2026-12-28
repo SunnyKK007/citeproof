@@ -12,8 +12,8 @@ from typing import Any
 import httpx
 import pytest
 
-from citeproof.claims import cascade
-from citeproof.claims import judge as J
+from refsentinel.claims import cascade
+from refsentinel.claims import judge as J
 
 CFG = J.Config("test-key", "https://llm.test/v1", "openai/gpt-oss-120b")
 EVIDENCE = [
@@ -248,10 +248,10 @@ def test_invisible_characters_are_removed() -> None:
 def test_config_reads_env_file_and_hides_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for k in ("CITEPROOF_LLM_API_KEY", "GROQ_API_KEY", "CITEPROOF_LLM_MODEL"):
+    for k in ("REFSENTINEL_LLM_API_KEY", "GROQ_API_KEY", "REFSENTINEL_LLM_MODEL"):
         monkeypatch.delenv(k, raising=False)
     env = tmp_path / ".env"
-    env.write_text("# comment\nexport GROQ_API_KEY='gsk_secret'\nCITEPROOF_LLM_MODEL=m\n")
+    env.write_text("# comment\nexport GROQ_API_KEY='gsk_secret'\nREFSENTINEL_LLM_MODEL=m\n")
     cfg = J.Config.from_env(env)
     assert (cfg.api_key, cfg.model, cfg.base_url) == ("gsk_secret", "m", J.DEFAULT_BASE_URL)
     assert "gsk_secret" not in repr(cfg)
@@ -323,9 +323,9 @@ async def test_one_bad_claim_does_not_stop_the_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(cascade, "RESULTS", tmp_path)
-    monkeypatch.setenv("CITEPROOF_LLM_API_KEY", "k")
-    monkeypatch.setenv("CITEPROOF_LLM_BASE_URL", "https://llm.test/v1")
-    monkeypatch.delenv("CITEPROOF_LLM_MODEL", raising=False)
+    monkeypatch.setenv("REFSENTINEL_LLM_API_KEY", "k")
+    monkeypatch.setenv("REFSENTINEL_LLM_BASE_URL", "https://llm.test/v1")
+    monkeypatch.delenv("REFSENTINEL_LLM_MODEL", raising=False)
     replies = iter([reply(verdict()), reply(verdict(), finish="length"), reply(verdict())])
     real = httpx.AsyncClient
 

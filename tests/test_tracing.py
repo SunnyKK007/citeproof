@@ -8,7 +8,7 @@ import httpx
 import pytest
 import respx
 
-from citeproof import tracing
+from refsentinel import tracing
 
 T0 = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 RESULT = {"status": "ok", "label": "SUPPORTS", "trusted": False, "problems": ["quote 'x'"]}

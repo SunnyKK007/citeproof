@@ -1,4 +1,4 @@
-from citeproof.parse import parse_reference, split_references
+from refsentinel.parse import parse_reference, split_references
 
 VANCOUVER = (
     "Jumper J, Evans R, Pritzel A, et al. Highly accurate protein structure prediction "

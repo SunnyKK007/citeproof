@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from citeproof.api import MAX_REFERENCES, app
+from refsentinel.api import MAX_REFERENCES, app
 
 
 def test_healthz() -> None:

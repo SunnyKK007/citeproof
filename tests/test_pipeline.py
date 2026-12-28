@@ -10,12 +10,12 @@ import pytest
 pytest.importorskip("duckdb")
 pytest.importorskip("pyarrow")
 
-from citeproof import retractions  # noqa: E402
-from citeproof.models import PaperRecord  # noqa: E402
-from citeproof.pipeline import quality, silver  # noqa: E402
-from citeproof.pipeline.lake import Lake  # noqa: E402
-from citeproof.pipeline.run import QualityGateError, run  # noqa: E402
-from citeproof.resolve import apply_retraction_index  # noqa: E402
+from refsentinel import retractions  # noqa: E402
+from refsentinel.models import PaperRecord  # noqa: E402
+from refsentinel.pipeline import quality, silver  # noqa: E402
+from refsentinel.pipeline.lake import Lake  # noqa: E402
+from refsentinel.pipeline.run import QualityGateError, run  # noqa: E402
+from refsentinel.resolve import apply_retraction_index  # noqa: E402
 
 
 def article(
@@ -163,7 +163,7 @@ def test_truncated_download_fails_the_gate(lake: Lake) -> None:
 
 def test_checker_uses_the_index(lake: Lake, monkeypatch: pytest.MonkeyPatch) -> None:
     run(lake, pubmed_files=2, download=False, limits=TINY)
-    monkeypatch.setenv("CITEPROOF_RETRACTION_INDEX", str(lake.index_db))
+    monkeypatch.setenv("REFSENTINEL_RETRACTION_INDEX", str(lake.index_db))
     rec = PaperRecord(source="crossref", title="Paper R1", doi="10.1000/r1")
     clean = PaperRecord(source="crossref", title="Fine", doi="10.1000/fine")
     out = apply_retraction_index([rec, clean])
@@ -210,14 +210,14 @@ def test_failed_silver_file_is_removed(lake: Lake) -> None:
 
 
 def test_update_file_names_are_validated(lake: Lake) -> None:
-    from citeproof.pipeline import bronze
+    from refsentinel.pipeline import bronze
 
     with pytest.raises(ValueError, match="not a PubMed update file"):
         bronze.fetch_pubmed(lake, names=["../../etc/x.xml.gz"], client=object())  # type: ignore[arg-type]
 
 
 def test_corrupt_index_is_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from citeproof import retractions
+    from refsentinel import retractions
 
     bad = tmp_path / "retractions.sqlite"
     bad.write_bytes(b"<html>not a database</html>" * 100)
@@ -226,7 +226,7 @@ def test_corrupt_index_is_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 
 def test_pubmed_files_must_be_positive() -> None:
-    from citeproof.pipeline.__main__ import main
+    from refsentinel.pipeline.__main__ import main
 
     with pytest.raises(SystemExit):
         main(["run", "--pubmed-files", "0"])
@@ -236,7 +236,7 @@ def test_missing_notice_type_fails_the_gate(tmp_path: Path) -> None:
     import pyarrow as pa
     import pyarrow.parquet as pq
 
-    from citeproof.pipeline.silver import RW_SCHEMA
+    from refsentinel.pipeline.silver import RW_SCHEMA
 
     rows = [{"record_id": 1, "nature": "Retraction"}, {"record_id": 2, "nature": None}]
     f = tmp_path / "rw.parquet"

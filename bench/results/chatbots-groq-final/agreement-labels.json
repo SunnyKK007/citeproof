@@ -8,7 +8,7 @@
   "kappa_all_verdicts_n": 129,
   "kappa_not_found_vs_rest": 0.870500501936039,
   "kappa_not_found_vs_rest_incl_needs_review": 0.5361445783132531,
-  "citeproof_not_found_confirmed": {
+  "refsentinel_not_found_confirmed": {
     "groq:openai/gpt-oss-120b": {
       "k": 16,
       "n": 20,

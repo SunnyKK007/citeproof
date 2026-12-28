@@ -22,7 +22,7 @@ API = "https://api.openalex.org/works"
 UA = {"User-Agent": "citeproof-benchmark-audit"}
 DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"'<>,;\]]+", re.I)
 CROSSREF = "https://api.crossref.org/works"
-PMID = re.compile(r"\bPMID:?\s*(\d{5,9})\b", re.I)
+PMID = re.compile(r"\bPMID\W{0,6}(\d{5,9})\b", re.I)  # also "Pmid: [123]", "**PMID:** 123"
 QUOTED = re.compile(r"[\"“”']([^\"“”]{25,300})[\"“”']")
 
 

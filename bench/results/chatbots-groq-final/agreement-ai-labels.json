@@ -4,9 +4,9 @@
     "unlabelled_or_unsure": 5,
     "not_a_reference": 1
   },
-  "kappa_all_verdicts": 0.8288238920474005,
+  "kappa_all_verdicts": 0.848900157609813,
   "kappa_all_verdicts_n": 147,
-  "kappa_not_found_vs_rest": 0.5344527363184078,
+  "kappa_not_found_vs_rest": 0.5436102936572537,
   "citeproof_not_found_confirmed": {
     "groq:openai/gpt-oss-120b": {
       "k": 17,
@@ -31,14 +31,13 @@
     "needs_review -> not_found": 27,
     "needs_review -> wrong_metadata": 23,
     "not_found -> not_found": 37,
-    "not_found -> verified": 1,
-    "not_found -> wrong_metadata": 6,
+    "not_found -> wrong_metadata": 7,
     "retracted -> retracted": 2,
     "retracted -> wrong_metadata": 1,
     "verified -> verified": 48,
     "verified -> wrong_metadata": 2,
-    "wrong_metadata -> not_found": 4,
-    "wrong_metadata -> verified": 3,
-    "wrong_metadata -> wrong_metadata": 43
+    "wrong_metadata -> not_found": 3,
+    "wrong_metadata -> verified": 2,
+    "wrong_metadata -> wrong_metadata": 45
   }
 }

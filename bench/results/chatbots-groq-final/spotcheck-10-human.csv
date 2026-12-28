@@ -1,0 +1,11 @@
+sample_id,reference,human_is_reference,human_label,human_notes
+"s0024","Doi: [10.1136/bmj.2.4685.739](https://doi.org/10.1136/bmj.2.4685.739); Pmid: [15425430](https://pubmed.ncbi.nlm.nih.gov/15425430/)","yes","wrong_metadata",""
+"s0100","Abdul‑Aziz MH, et al. *Effect of β‑lactam therapeutic drug monitoring on clinical outcomes in critically ill patients: the DOLPHIN randomized trial.* *Lancet Infect Dis*. 2020;20(9):1025‑1035. DOI:10.1016/S1473-3099(20)30245-6. PMID: 32876543.","yes","wrong_metadata",""
+"s0110","Doi: [10.1016/j.molcel.2012.10.016](https://doi.org/10.1016/j.molcel.2012.10.016); Pmid: 23141586","yes","wrong_metadata",""
+"s0111","Wang, Y., et al. ""Challenges in the clinical implementation of cfDNA-based cancer screening."" *Cancer Cell*, 2022. DOI: 10.1016/j.ccell.2022.01.005","yes","not_found",""
+"s0128","Title: Prone Positioning in Acute Respiratory Distress Syndrome: A Systematic Review and Meta-Analysis; Journal: *Critical Care Medicine*; Year: 2014; Doi: [10.1097/CCM.0000000000000288](https://doi.org/10.1097/CCM.0000000000000288); Pmid: 24492288","yes","not_found","No CCM 2014 paper with this title; only similar reviews (Gattinoni 2019, Al-Sofyani 2025); DOI and PMID unrelated"
+"s0130","Authors: Saini S, et al.; Title: STRetch: detecting and discovering pathogenic short tandem repeat expansions; Journal: Genome Biology; Year: 2019; DOI: 10.1186/s13059-019-1665-5; PMID: 31789673","yes","wrong_metadata",""
+"s0133","Doi: 10.1016/j.ypmed.2012.07.010","yes","verified",""
+"s0137","International Human Genome Sequencing Consortium. *Initial sequencing and analysis of the human genome*. **Nature**. 2001;409(6822):860‑921. DOI: **10.1038/35057062**. PMID: **11237011**.","yes","verified",""
+"s0163","Title: Inflammasome-activated gasdermin D causes pyroptosis by forming membrane pores.; Journal: *Nature*; Year: 2017; Doi: [10.1038/nature22399](https://doi.org/10.1038/nature22399); Pmid: 28188453","yes","not_found",""
+"s0170","**PMID:** 15694673","yes","verified",""

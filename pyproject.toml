@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "refsentinel"
-version = "0.1.1"
+version = "0.2.0"
 description = "Check biomedical citations: does the paper exist, are the details right, and has it been retracted or corrected."
 readme = "README.md"
 requires-python = ">=3.11"

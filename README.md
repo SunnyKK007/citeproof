@@ -217,19 +217,19 @@ All numbers below come from scripts in `src/citeproof/bench/` and the reports in
 | Metric | Value |
 |---|---|
 | Flawed references that got a warning | 98.9% [97.5-99.5] |
-| Correct references wrongly warned about | 8.0% [5.4-11.6] |
-| Real papers reported as "not found" | 1.3% [0.5-3.4] |
+| Correct references wrongly warned about | 6.3% [4.1-9.7] |
+| Real papers reported as "not found" | 0.7% [0.2-2.4] |
 | Retracted papers flagged | 100.0% [96.3-100.0] |
-| Exact 4-class accuracy ("check by hand" counted as wrong) | 84.5% [81.8-86.9] |
+| Exact 4-class accuracy ("check by hand" counted as wrong) | 85.3% [82.6-87.7] |
 
-Every invented paper, hijacked DOI, chimera and edited title was flagged. Correct references were verified at 88-97% depending on style; the rest are mostly "check by hand", not wrong verdicts.
+Every invented paper, hijacked DOI, chimera and edited title was flagged. Correct references were verified at 89-97% depending on style; the rest are mostly "check by hand", not wrong verdicts. These numbers are from a rerun on 28 Dec 2026, after the fixes for prose-wrapped references, journal names and same-titled retraction notices; the earlier run had 8.0% false alarms, 1.3% false "not found" and 84.5% exact accuracy.
 
 **What the chatbot style found.** Adding it exposed three parser bugs: Markdown `**bold**` was kept in the title, PubMed links were not read as PMIDs, and "Author et al. (2020)" was not read as a first author. A fourth problem was in the resolver: a title with one word swapped ("a sacrificial *defense*" to "a sacrificial *endocrine*") still scored above the same-paper threshold and was accepted. On the full set, before and after the fixes:
 
 | | Before | After |
 |---|---|---|
 | Correct chatbot-style references verified | 48.0% | 97.3% |
-| False alarms on correct references (all styles) | 19.7% | 8.0% |
+| False alarms on correct references (all styles) | 19.7% | 8.0% (6.3% after later fixes) |
 | Retracted papers flagged | 87.0% | 100.0% |
 
 Rebuild both sets (PubMed responses are cached, so this is deterministic for a given day's PubMed):
@@ -299,7 +299,7 @@ A frozen set of 200 biomedical prompts (six topics, five prompt types, SHA-256 r
   - Agreement on the 147 references where both gave a verdict: Cohen's kappa 0.85.
   - Of the references CiteProof called not found, the labeller also found no such paper for 74% with gpt-oss-120b (17 of 23, 95% CI 54-87%) and 95% with Qwen3.8-27B (20 of 21, 77-99%). Most of the rest are real papers with badly wrong details, so "not found" mostly, but not always, means fabricated.
   - CiteProof's 50 `needs_review` items split 27 not found and 23 wrong details.
-  - Of the disagreements, the labeller missed a wrong page range at least twice. CiteProof also made mistakes: twice it said not found for a real paper whose DOI was right but whose PMID was wrong. When a paragraph of prose comes before the citation, the prose was read as the title; CiteProof now checks whether the title of the cited DOI's paper appears word for word in the text, and if so judges the reference against that paper (fixed for one of the two; the other cites the paper by a nickname, "Horvath clock", and is still reported as not found). Also, twice it matched a journal-club reprint or a reply letter instead of the cited paper, and once it passed a reference that named the wrong journal.
+  - Of the disagreements, the labeller missed a wrong page range at least twice. CiteProof also made mistakes: twice it said not found for a real paper whose DOI was right but whose PMID was wrong. When a paragraph of prose comes before the citation, the prose was read as the title; CiteProof now checks whether the title of the cited DOI's paper appears word for word in the text, and if so judges the reference against that paper (fixed for one of the two; the other cites the paper by a nickname, "Horvath clock", and is still reported as not found). Also, twice it verified a reference that named the wrong journal (the journal was never read, so never compared), and once it called a real paper retracted because a retraction notice for a same-titled reply letter was matched to it by title. Both are fixed since: the journal is read from Vancouver, APA and labelled references and compared with abbreviation-aware matching ("N Engl J Med" and "NEJM" match "The New England Journal of Medicine"; "Nature" does not match "Nature Medicine"), and a retraction notice is ignored when the retracted work it names is a different record. The verdict rates above were computed before these fixes.
 - Qwen3.8-27B often repeated its reference list in a loop: 1,214 of its 2,357 references were word-for-word repeats in the same answer and are counted once.
 - gpt-oss-20b is reported separately ([report](bench/results/chatbots-kaggle-20b/report.md)). Groq's free tier could only give it 7,000 output tokens, so it was re-run on a Kaggle T4 GPU through Ollama (`kaggle/citeproof_bench_gpt_oss_20b.ipynb`) with 16,384 output tokens, temperature 0, on 24 December 2026. Because the runtime and token limit differ, it is not in the paired comparison.
   - In 85 of 200 prompts it reasoned until the 16,384-token limit and wrote no answer at all. These failures cluster on the harder prompt types (27 of 40 "evidence for a claim", 26 of 40 "key papers", 24 of 40 "niche reading list", but 1 of 40 "mini review").

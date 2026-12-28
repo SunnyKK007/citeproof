@@ -405,8 +405,9 @@ def _markdown(raw: str) -> tuple[str, str | None]:
 _LABELLED_RE = re.compile(rf"(?:^|;\s*)({_FIELD_LABELS}):\s*", re.IGNORECASE)
 
 
-def _labelled(raw: str) -> tuple[str, str] | None:
-    """'Authors: X; Title: Y; Journal: Z; Year: 2011; DOI: ...' -> ('X. Y. Z. 2011. DOI ...', Y)"""
+def _labelled(raw: str) -> tuple[str, str, str | None] | None:
+    """'Authors: X; Title: Y; Journal: Z; Year: 2011; DOI: ...'
+    -> ('X. Y. Z. 2011. DOI ...', Y, Z)"""
     parts = _LABELLED_RE.split(raw)
     if len(parts) < 5 or parts[0].strip(" ;"):
         return None
@@ -433,7 +434,31 @@ def _labelled(raw: str) -> tuple[str, str] | None:
     ):
         if fields.get(key):
             text += f" {prefix}{fields[key]}."
-    return text, fields["title"].strip(" \"'“”‘’")
+    journal = fields.get("journal") or fields.get("source")
+    return text, fields["title"].strip(" \"'“”‘’"), journal or None
+
+
+def _journal(raw: str) -> str | None:
+    """The journal segment, read only where the layout makes it unambiguous:
+    Vancouver ("... Title. N Engl J Med. 2002;346:393") and
+    APA ("(2001). Title. J Cell Biol, 152(6), 1159")."""
+    text = _strip_ids(raw)
+    apa = APA_YEAR_RE.search(text)
+    if apa and apa.start() < len(text) * 0.5:
+        segs = _segments(text[apa.end() :].lstrip(" ."))
+        m = re.match(r"([A-Za-z][^,\d]{1,80}?),\s*\d", segs[1]) if len(segs) >= 2 else None
+        return _journal_ok(m.group(1)) if m else None
+    parts = _segments(text)
+    j = next((i for i, p in enumerate(parts) if i >= 2 and _YEARSEG_RE.match(p)), None)
+    return _journal_ok(parts[j - 1]) if j else None
+
+
+def _journal_ok(seg: str) -> str | None:
+    seg = seg.strip(" .,;:")
+    words = seg.split()
+    if not 1 <= len(words) <= 12 or re.search(r"\d|\bet al\b|\b[Ii]n:|[?!]", seg):
+        return None
+    return seg
 
 
 def _title_like(span: str) -> bool:
@@ -451,8 +476,13 @@ def parse_reference(raw: str) -> ParsedReference:
     if bold_title and not _title_like(bold_title):
         bold_title = None
     labelled = _labelled(raw)
+    journal = None
     if labelled:
-        raw, bold_title = labelled  # the Title field is the title
+        raw, bold_title, journal = labelled  # the Title field is the title
+    else:
+        journal = _journal(raw)
+        if bold_title and journal and bold_title.strip(" .") == journal:
+            bold_title = None  # some assistants bold the journal, not the title
     doi_m = DOI_RE.search(raw)
     pmid_m = PMID_RE.search(raw) or PUBMED_URL_RE.search(raw)
     pmcid_m = PMCID_RE.search(raw)
@@ -473,6 +503,7 @@ def parse_reference(raw: str) -> ParsedReference:
         title=title,
         year=_year(raw, title),
         first_author=_first_author(raw),
+        journal=journal,
         volume=vp.group(1) if vp else None,
         first_page=vp.group(2) if vp else None,
     )

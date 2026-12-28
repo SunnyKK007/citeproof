@@ -88,6 +88,8 @@ def _norm(s: str | None) -> str:
         return ""
     s = html.unescape(s)
     s = re.sub(r"<[^>]+>", " ", s)  # Crossref titles carry <i>, <sup>, <mml:math>
+    # non-breaking and other Unicode dashes would vanish in the ASCII step below: "ill‑being"
+    s = "".join(" " if unicodedata.category(ch) == "Pd" else ch for ch in s)
     s = "".join(f" {_GREEK[ch]} " if ch in _GREEK else ch for ch in s.lower())  # IL-1β = IL-1 beta
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
     for pat, rep in _SPELLING:
@@ -326,6 +328,56 @@ async def gather_candidates(http: HttpClient, ref: ParsedReference) -> Gathered:
 # --------------------------------------------------------------------------- judging
 
 
+_JOURNAL_STOP = {"the", "of", "and", "for", "in", "on", "de", "la", "y", "et"}
+
+
+def _jtokens(name: str) -> list[str]:
+    name = re.sub(r"['’]", "", name)  # "Alzheimer's" -> "Alzheimers", as abbreviations write it
+    head = re.split(r":| - | — ", name)[0]  # "JAMA: The Journal of...", "BBA - Molecular ..."
+    # drop "(Clinical research ed.)", "(New York, N.Y.)"
+    s = _norm(re.sub(r"\([^)]*\)", " ", head if len(head) > 2 else name))
+    return [w for w in re.findall(r"[a-z]+", s) if w not in _JOURNAL_STOP]
+
+
+def _abbrev_of(short: str, word: str) -> bool:
+    """'engl' abbreviates 'england', 'natl' abbreviates 'national': same first letter and
+    the remaining letters appear in order."""
+    if not short or short[0] != word[0]:
+        return False
+    it = iter(word)
+    return all(ch in it for ch in short)
+
+
+def journal_eq(cited: str, actual: str) -> bool:
+    """The cited journal name or abbreviation names this journal: 'N Engl J Med' and
+    'NEJM' name 'The New England Journal of Medicine'; 'Nature' does not name 'Nature Medicine'."""
+    a, b = _jtokens(cited), _jtokens(actual)
+    if not a or not b:
+        return True  # nothing to compare
+    if len(a) == 1 and len(b) > 1 and a[0] == "".join(w[0] for w in b):
+        return True  # acronym: NEJM
+    if len(b) == 1 and len(a) > 1 and b[0] == "".join(w[0] for w in a):
+        return True  # Br Med J -> BMJ
+    if len(a) == 1 and len(b) == 1 and len(a[0]) < 3:
+        return a == b  # a lone "J" or "N" abbreviates nothing
+    return len(a) == len(b) and all(_abbrev_of(x, y) for x, y in zip(a, b, strict=True))
+
+
+def _journal_diff(ref: ParsedReference, twins: list[PaperRecord]) -> list[FieldDiff]:
+    """A journal difference, reported only when no source's name for the journal matches the
+    cited one and none appears anywhere in the reference (a misread segment is not a diff)."""
+    names = [t.journal for t in twins if t.journal]
+    if not ref.journal or not names or any(journal_eq(ref.journal, n) for n in names):
+        return []
+    words = [w for w in re.findall(r"[a-z]+", _norm(ref.raw)) if w not in _JOURNAL_STOP]
+    for n in names:
+        k = len(_jtokens(n))
+        windows = (" ".join(words[i : i + w]) for w in {1, k} for i in range(len(words)))
+        if any(journal_eq(win, n) for win in windows):
+            return []
+    return [FieldDiff(field="journal", cited=ref.journal, actual=html.unescape(names[0]))]
+
+
 def _id_linked(a: PaperRecord, b: PaperRecord) -> bool:
     return bool(
         (a.doi and a.doi == b.doi)
@@ -525,6 +577,7 @@ def judge(
         return absent(max(1 - best_score, 1 - parts.get("title", best_score)), why)
 
     d = diffs(ref, best, years) + _id_mismatch(ref, best, twins, candidates)
+    d += _journal_diff(ref, twins or [best])
     title_ok = parts.get("title", 0.0) >= STRONG_TITLE
     # Without a readable title, only a DOI/PMID hit can establish which paper this is
     identified = title_ok if has_title else id_hit
@@ -543,6 +596,15 @@ def judge(
     for n in best.notices:
         flags.append(n)
 
+    if notice_hit and any(
+        c.is_retracted
+        and not c.is_notice
+        and not notice_kind(c.title)
+        and not same_work(best, c)
+        and title_similarity(c.title, NOTICE_RE.sub("", notice_hit.title)) >= STRONG_TITLE
+        for c in candidates
+    ):
+        notice_hit = None  # the notice is about another, same-titled work that is itself retracted
     if identified and (best.is_retracted or notice_hit):
         return result(
             Verdict.RETRACTED,

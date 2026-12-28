@@ -8,7 +8,7 @@ import pytest
 
 from citeproof.models import PaperRecord, Verdict
 from citeproof.parse import parse_reference
-from citeproof.resolve import judge
+from citeproof.resolve import journal_eq, judge
 from citeproof.sources import pubmed
 
 AF = PaperRecord(
@@ -432,3 +432,74 @@ def test_prose_wrapped_reference_is_judged_by_its_doi() -> None:
     res = judge(parse_reference(raw), [AF.model_copy(update={"pmid": "34265844"})])
     assert res.verdict == Verdict.WRONG_METADATA
     assert "identifier_mismatch" in res.flags
+
+
+def test_journal_names_and_abbreviations_match() -> None:
+    same = [
+        ("N Engl J Med", "The New England journal of medicine"),
+        ("NEJM", "New England Journal of Medicine"),
+        ("JAMA", "JAMA: The Journal of the American Medical Association"),
+        (
+            "Proc Natl Acad Sci U S A",
+            "Proceedings of the National Academy of Sciences of the United States of America",
+        ),
+        ("Br Med J", "BMJ"),
+        ("Science", "Science (New York, N.Y.)"),
+        ("J Alzheimers Dis", "Journal of Alzheimer's Disease"),
+    ]
+    different = [("Nature", "Nature Medicine"), ("JAMA", "Annals of Internal Medicine")]
+    assert all(journal_eq(a, b) for a, b in same)
+    assert not any(journal_eq(a, b) for a, b in different)
+
+
+WHI = PaperRecord(
+    source="pubmed",
+    title="Risks and benefits of estrogen plus progestin in healthy postmenopausal women",
+    authors=["Rossouw", "Anderson"],
+    year=2002,
+    journal="JAMA",
+    doi="10.1001/jama.288.3.321",
+)
+
+
+def test_wrong_journal_is_not_verified() -> None:
+    cited = (
+        "Rossouw JE, Anderson GL. Risks and benefits of estrogen plus progestin in healthy "
+        "postmenopausal women. N Engl J Med. 2002;288:321."
+    )
+    res = judge(parse_reference(cited), [WHI])
+    assert res.verdict == Verdict.WRONG_METADATA
+    assert [d.field for d in res.diffs] == ["journal"]
+    right = cited.replace("N Engl J Med", "JAMA")
+    assert judge(parse_reference(right), [WHI]).verdict == Verdict.VERIFIED
+
+
+def test_retraction_notice_for_a_same_titled_letter_does_not_retract_the_paper() -> None:
+    title = "Measles, Mumps, Rubella Vaccination and Autism"
+    paper = PaperRecord(
+        source="crossref",
+        title=title,
+        authors=["Hviid"],
+        year=2019,
+        journal="Annals of Internal Medicine",
+        doi="10.7326/m18-2101",
+    )
+    letter = PaperRecord(
+        source="crossref",
+        title=title,
+        authors=["Smith"],
+        year=2019,
+        journal="Annals of Internal Medicine",
+        doi="10.7326/l19-0381",
+        is_retracted=True,
+    )
+    notice = PaperRecord(
+        source="europepmc",
+        title=f"Notice of Retraction: {title}",
+        year=2024,
+        doi="10.7326/annals-24-00530",
+    )
+    cited = f"Hviid A, Stene LC. {title}. Ann Intern Med. 2019;170:513."
+    assert judge(parse_reference(cited), [paper, letter, notice]).verdict == Verdict.VERIFIED
+    # without the separately retracted letter, the notice does name this paper
+    assert judge(parse_reference(cited), [paper, notice]).verdict == Verdict.RETRACTED

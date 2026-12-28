@@ -63,7 +63,7 @@ Counted from `data/gold/g1.jsonl` (763 lines, 400 distinct PMIDs):
 
 ### Results on this set
 
-From `bench/results/g1.md`: problem detection recall 98.9% [97.5-99.5], false alarms on correct references 8.0% [5.4-11.6], false "not found" 1.3% [0.5-3.4], retraction recall 100.0% [96.3-100.0], strict 4-class accuracy 84.5% [81.8-86.9] (95% Wilson intervals).
+From `bench/results/g1.md`: problem detection recall 98.9% [97.5-99.5], false alarms on correct references 6.3% [4.1-9.7], false "not found" 0.7% [0.2-2.4], retraction recall 100.0% [96.3-100.0], strict 4-class accuracy 85.3% [82.6-87.7] (95% Wilson intervals).
 
 ### G1 chatbot held-out set
 

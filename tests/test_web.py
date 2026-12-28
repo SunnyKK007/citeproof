@@ -58,3 +58,11 @@ def test_metrics_count_requests_without_content() -> None:
     assert any(k.startswith("/v1/status 200") for k in m["requests"])
     assert "/v1/status" in m["latency_seconds"]
     assert "Aspirin" not in str(m)
+
+
+def test_unknown_paths_do_not_grow_the_metrics() -> None:
+    with TestClient(app) as c:
+        for i in range(3):
+            c.get(f"/v1/no-such-route-{i}")
+        m = c.get("/v1/metrics").json()
+    assert not any("no-such-route" in k for k in [*m["requests"], *m["latency_seconds"]])

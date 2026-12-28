@@ -428,7 +428,7 @@ open bench/annotate.html                          # label the benchmark verifica
 
 Pushing a `v*` tag publishes to PyPI through [`.github/workflows/release.yml`](.github/workflows/release.yml), using trusted publishing (no stored token).
 
-497 tests run offline (including a 65-reference parser regression set) and 5 against the live APIs. CI runs lint, type checks, the offline tests and the replay gate on every push.
+498 tests run offline (including a 65-reference parser regression set) and 5 against the live APIs. CI runs lint, type checks, the offline tests and the replay gate on every push.
 
 Model and data documentation:
 

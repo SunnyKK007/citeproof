@@ -446,8 +446,15 @@ def test_journal_names_and_abbreviations_match() -> None:
         ("Br Med J", "BMJ"),
         ("Science", "Science (New York, N.Y.)"),
         ("J Alzheimers Dis", "Journal of Alzheimer's Disease"),
+        ("Jpn J Clin Oncol", "Japanese Journal of Clinical Oncology"),
+        ("Mol Cell", "Molecular Cell"),
     ]
-    different = [("Nature", "Nature Medicine"), ("JAMA", "Annals of Internal Medicine")]
+    different = [
+        ("Nature", "Nature Medicine"),
+        ("JAMA", "Annals of Internal Medicine"),
+        ("Mol Cell", "Metabolism Cell"),  # near-miss abbreviations
+        ("Nat Med", "Neonatal Medicine"),
+    ]
     assert all(journal_eq(a, b) for a, b in same)
     assert not any(journal_eq(a, b) for a, b in different)
 

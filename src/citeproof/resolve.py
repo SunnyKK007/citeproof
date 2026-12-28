@@ -344,6 +344,8 @@ def _abbrev_of(short: str, word: str) -> bool:
     the remaining letters appear in order."""
     if not short or short[0] != word[0]:
         return False
+    if len(short) > 1 and short[1] not in word[1:3]:
+        return False  # 'mol' is not 'metabolism', 'nat' is not 'neonatal'
     it = iter(word)
     return all(ch in it for ch in short)
 
@@ -666,7 +668,8 @@ def apply_retraction_index(cands: list[PaperRecord]) -> list[PaperRecord]:
     """Mark candidates the offline index (Retraction Watch + PubMed links) knows about.
 
     The live sources miss many retractions: Retraction Watch lists notices that neither
-    PubMed nor the publisher's Crossref record carries. A reinstated paper is not marked.
+    PubMed nor the publisher's Crossref record carries. A reinstatement dated after the last
+    retraction clears a live retraction flag too, since live records keep the old notice.
     """
     idx = default_index()
     if idx is None:
@@ -684,11 +687,10 @@ def apply_retraction_index(cands: list[PaperRecord]) -> list[PaperRecord]:
             notices.append("correction")
         if st.retracted and not c.is_retracted:
             notices.append("retraction_index")  # only the offline index knew
-        out.append(
-            c.model_copy(
-                update={"is_retracted": c.is_retracted or st.retracted, "notices": notices}
-            )
-        )
+        if st.reinstated and "reinstated" not in notices:
+            notices.append("reinstated")
+        retracted = st.retracted or (c.is_retracted and not st.reinstated)
+        out.append(c.model_copy(update={"is_retracted": retracted, "notices": notices}))
     return out
 
 

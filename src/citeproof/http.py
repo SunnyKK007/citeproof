@@ -210,7 +210,9 @@ class HttpClient:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.mailto = os.getenv("CITEPROOF_MAILTO", "").strip()
-        ua = "CiteProof/0.1 (https://github.com/SunnyKK007/citeproof"
+        from . import __version__  # here, not at import time: the package imports this module
+
+        ua = f"CiteProof/{__version__} (https://github.com/SunnyKK007/citeproof"
         ua += f"; mailto:{self.mailto})" if self.mailto else ")"
         self.client = httpx.AsyncClient(
             timeout=httpx.Timeout(timeout, connect=5.0),

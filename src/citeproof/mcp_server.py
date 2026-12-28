@@ -363,7 +363,9 @@ async def check_claim(
     confidence = pred.probs[pred.label]
     unsure = routed([pred.probs[x] for x in LABELS], REVIEW_TAU)  # the benchmarked rule
 
-    reviewer = await _review(claim, evidence) if review and unsure else None
+    # text under a closed licence is scored locally but never sent to the external LLM
+    shareable = ft is None or ft.open_licence
+    reviewer = await _review(claim, evidence) if review and unsure and shareable else None
     if reviewer is None:
         needs_review = unsure
     else:
@@ -393,13 +395,8 @@ async def check_claim(
         )
         if not ft.open_licence:  # used for scoring, not redistributed
             result["evidence"] = [fulltext.WITHHELD] * len(evidence)
-            if reviewer:
-                # problems and error messages can quote the text; keep only safe fields
-                keep = ("status", "kind", "label", "trusted", "model")
-                safe = {k: reviewer[k] for k in keep if k in reviewer}
-                if reviewer.get("problems"):
-                    safe["problems"] = [f"{len(reviewer['problems'])} grounding problem(s)"]
-                result["reviewer"] = safe
+            if review and unsure:
+                result["reviewer"] = {"status": "skipped", "kind": "closed_licence"}
     return result
 
 

@@ -169,6 +169,9 @@ def test_checker_uses_the_index(lake: Lake, monkeypatch: pytest.MonkeyPatch) -> 
     out = apply_retraction_index([rec, clean])
     assert out[0].is_retracted and "retraction_index" in out[0].notices
     assert out[1] == clean
+    live = PaperRecord(source="crossref", title="Paper RE", doi="10.1000/re", is_retracted=True)
+    (re_,) = apply_retraction_index([live])
+    assert not re_.is_retracted and "reinstated" in re_.notices  # reinstated after retraction
 
 
 def test_no_index_means_no_change() -> None:

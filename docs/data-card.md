@@ -31,7 +31,7 @@ Sources for the sizes are given in each section below. Not yet built: a human-la
 - Non-retracted papers: up to 12 relevance-sorted hits per topic for 40 topic queries spread over MeSH trees C, D, E and G (`TOPICS` in `gold.py`). Each topic query is limited to journal articles in English with an abstract, published in a random 5-year window between 1995 and 2025.
 - Retracted papers: up to 40 hits per 2-year window from 1996 to 2025 for `"retracted publication"[pt]` (`gold.py`).
 - Papers are kept only if they have a title of at least 6 words, authors, year, volume and pages, and the publication type "journal article" (`gold.py`, `_paper`).
-- Everything is driven by one seeded random generator (`gold.py`). The exact build command is not recorded in the repo: the builder's defaults (`--n 200 --retracted 80 --seed 7`, `bench/__main__.py`) do not produce the committed set's 300 correct and 100 retracted references. PubMed relevance ranking changes over time, so a rebuild today may not give the same papers.
+- Everything is driven by one seeded random generator (`gold.py`). Build command: `python -m citeproof.bench build --n 300 --retracted 100 --per-topic 30` (seed 7, the default). PubMed relevance ranking changes over time, so a rebuild today may not give the same papers.
 
 ### Composition
 
@@ -70,7 +70,7 @@ From `bench/results/g1.md`: problem detection recall 98.9% [97.5-99.5], false al
 - Counted from `data/gold/g1_chatbot_heldout.jsonl`: 159 references, all in chatbot style; 72 exact, 34 minor, 53 major, no retracted papers. 72 distinct PMIDs, none shared with `g1.jsonl` (counted).
 - Purpose: G1 exposed parser and resolver bugs in chatbot-style references. The fixes were found on G1, so they were checked once on this separate set (`README.md`).
 - Results (`bench/results/g1-chatbot-heldout.md`): detection 98.9% [93.8-99.8], false alarms 2.8% [0.8-9.6], false "not found" 0.0% [0.0-5.1], strict accuracy 83.6% [77.1-88.6]. One reference hit an upstream failure.
-- Reproducibility gap: `gold.py` always cycles through all four styles and has no style option, so the committed code cannot regenerate a chatbot-only set. The seed and code used for this set are not recorded in the repo.
+- Build command: `python -m citeproof.bench build --n 300 --retracted 100 --per-topic 30 --seed 8 --style chatbot --exclude data/gold/g1.jsonl --out data/gold/g1_chatbot_heldout.jsonl`. `--style` keeps only chatbot-style references and `--exclude` drops every paper already in G1. As with G1, PubMed ranking drift means a rebuild today may differ.
 
 ### Licence and redistribution
 
@@ -379,5 +379,4 @@ The checker also reads public APIs at run time. These are not datasets that Cite
 ## Gaps
 
 - **No human-labelled set (G3)** exists yet. All CiteProof-made sets (G1, G1 held-out, G4) were built or written by the project author.
-- **No set of real user claims** or real chatbot-generated references with human labels.
-- **Build commands are not fully recorded**: the exact command and seed for `g1.jsonl` are not in the repo, and the code for the chatbot-only held-out set is not in the repo.
+- **No set of real user claims.** Real chatbot-generated references exist (the 203-reference benchmark sample), but they were labelled by an AI assistant and only 10 were checked by a person.

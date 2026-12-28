@@ -196,23 +196,15 @@ async def test_full_text_closed_licence_is_withheld(full_text_stubs: dict[str, A
     assert out["evidence_sections"]  # location is still given
 
 
-async def test_withheld_text_does_not_leak_through_reviewer(
+async def test_closed_licence_text_is_never_sent_to_the_llm(
     full_text_stubs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     full_text_stubs["licence"] = CLOSED
-    secret = "Bleeding was more common with aspirin"
+    calls = []
 
     async def review(claim: str, evidence: list[str]) -> dict[str, Any]:
-        return {
-            "status": "ok",
-            "label": "SUPPORTS",
-            "trusted": False,
-            "problems": [f"quote not found in sentence 1: '{secret}'"],
-            "evidence": evidence,
-            "quotes": [secret],
-            "reason": secret,
-            "model": "m",
-        }
+        calls.append(evidence)
+        return {"status": "ok", "label": "SUPPORTS", "trusted": True, "model": "m"}
 
     class Unsure(_Verifier):
         def predict(self, claims: list[str], evidence: list[list[str]]) -> list[Any]:
@@ -226,10 +218,10 @@ async def test_withheld_text_does_not_leak_through_reviewer(
 
     monkeypatch.setattr(ms, "_review", review)
     monkeypatch.setattr(ms, "_verifier", verifier)
-    r = await _claim(pmid="123456", source="full_text")
-    out = r.structured_content
-    assert out["reviewer"]["label"] == "SUPPORTS"
-    assert secret not in str(out) and "Bleeding" not in str(out)
+    out = (await _claim(pmid="123456", source="full_text")).structured_content
+    assert calls == []
+    assert out["reviewer"] == {"status": "skipped", "kind": "closed_licence"}
+    assert out["needs_review"] is True and "Bleeding" not in str(out)
 
 
 async def test_full_text_falls_back_to_abstract(full_text_stubs: dict[str, Any]) -> None:

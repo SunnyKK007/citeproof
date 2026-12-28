@@ -100,7 +100,9 @@ async def limit_body(
         response = await call_next(request)
     response.headers.update(SECURITY_HEADERS)
     seconds = time.monotonic() - t0
-    route = request.url.path if request.url.path.startswith("/v1/") else "other"
+    # the matched route, not the raw path, so unknown /v1/... URLs cannot grow the metrics
+    matched = getattr(request.scope.get("route"), "path", "")
+    route = matched if matched.startswith("/v1/") else "other"
     METRICS.request(route, response.status_code, seconds)
     if route != "other":  # one structured line per API call; no request content is logged
         log.info(

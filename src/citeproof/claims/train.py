@@ -300,6 +300,9 @@ def main(argv: list[str] | None = None) -> None:
         "max_len": MAX_LEN,
         "batch": a.batch * a.accum,
         "selection_split": "citint_dev",
+        "lr": a.lr,
+        "epochs": a.epochs,
+        "seed": a.seed,
     }
     if a.healthver or a.synthetic or a.eval_healthver:  # default results.json keys unchanged
         results["train_sources"] = sources

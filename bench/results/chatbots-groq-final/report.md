@@ -11,22 +11,22 @@ same answer is counted once.
 
 | Model | Answers | Checked | Truncated | Empty | No references | References | Repeats dropped | Refs per answer (mean / median) | Upstream failures | Collected |
 |---|---|---|---|---|---|---|---|---|---|---|
-| groq:openai/gpt-oss-120b | 200 | 200 | 3 | 0 | 0 | 1915 | 1 | 9.57 / 8 | 0 | 2026-12-21T18:02:36+00:00 to 2026-12-23T06:23:13+00:00 |
-| groq:qwen/qwen3.8-27b | 200 | 200 | 5 | 0 | 3 | 1143 | 1214 | 5.71 / 5 | 0 | 2026-12-21T18:02:52+00:00 to 2026-12-23T14:44:56+00:00 |
+| groq:openai/gpt-oss-120b | 200 | 200 | 3 | 0 | 0 | 1909 | 1 | 9.54 / 8 | 0 | 2026-12-21T18:02:36+00:00 to 2026-12-23T06:23:13+00:00 |
+| groq:qwen/qwen3.8-27b | 200 | 200 | 5 | 0 | 3 | 1078 | 1111 | 5.39 / 5 | 0 | 2026-12-21T18:02:52+00:00 to 2026-12-23T14:44:56+00:00 |
 
 ## Answers with at least one problem reference
 
 | Model | Any reference not found | Any not found, wrong metadata or retracted | Any not found, among answers that cite something |
 |---|---|---|---|
-| groq:openai/gpt-oss-120b | 81.0% [75.0-85.8] (162/200) | 93.5% [89.2-96.2] (187/200) | 81.0% [75.0-85.8] (162/200) |
-| groq:qwen/qwen3.8-27b | 77.0% [70.7-82.3] (154/200) | 95.0% [91.0-97.3] (190/200) | 78.2% [71.9-83.4] (154/197) |
+| groq:openai/gpt-oss-120b | 81.0% [75.0-85.8] (162/200) | 93.0% [88.6-95.8] (186/200) | 81.0% [75.0-85.8] (162/200) |
+| groq:qwen/qwen3.8-27b | 78.5% [72.3-83.6] (157/200) | 93.5% [89.2-96.2] (187/200) | 79.7% [73.5-84.7] (157/197) |
 
 ## Reference verdicts
 
 | Model | verified | wrong_metadata | not_found | retracted | needs_review |
 |---|---|---|---|---|---|
-| groq:openai/gpt-oss-120b | 1.8% [1.3-2.5] (34/1915) | 16.5% [14.9-18.2] (316/1915) | 63.3% [61.1-65.4] (1212/1915) | 0.1% [0.0-0.3] (1/1915) | 18.4% [16.7-20.2] (352/1915) |
-| groq:qwen/qwen3.8-27b | 6.2% [5.0-7.8] (71/1143) | 15.8% [13.8-18.1] (181/1143) | 60.3% [57.4-63.1] (689/1143) | 0.1% [0.0-0.5] (1/1143) | 17.6% [15.5-19.9] (201/1143) |
+| groq:openai/gpt-oss-120b | 1.6% [1.1-2.2] (30/1909) | 16.2% [14.6-17.9] (309/1909) | 63.7% [61.5-65.8] (1216/1909) | 0.1% [0.0-0.3] (1/1909) | 18.5% [16.8-20.3] (353/1909) |
+| groq:qwen/qwen3.8-27b | 2.8% [2.0-3.9] (30/1078) | 14.5% [12.5-16.7] (156/1078) | 63.5% [60.5-66.3] (684/1078) | 0.1% [0.0-0.5] (1/1078) | 19.2% [17.0-21.7] (207/1078) |
 
 ## Paired comparisons (answer has a not-found reference)
 
@@ -34,7 +34,7 @@ Same prompts only. Exact McNemar test on discordant prompts; bootstrap over prom
 
 | A | B | Paired prompts | Rate A | Rate B | Only A | Only B | McNemar p | Difference [95% CI] |
 |---|---|---|---|---|---|---|---|---|
-| groq:openai/gpt-oss-120b | groq:qwen/qwen3.8-27b | 200 | 81.0% | 77.0% | 16 | 8 | 0.152 | +4.0 pp [-0.5, +9.0] |
+| groq:openai/gpt-oss-120b | groq:qwen/qwen3.8-27b | 200 | 81.0% | 78.5% | 14 | 9 | 0.405 | +2.5 pp [-2.0, +7.5] |
 
 ## Tokens and settings
 

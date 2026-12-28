@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="t d">
   <title id="t">CiteProof results at a glance</title>
-  <desc id="d">Left: on 763 test references, CiteProof flagged 98.9 percent of flawed references and 100 percent of retracted papers, wrongly warned about 6.3 percent of correct references and called 0.7 percent of real papers not found. Right: in about four out of five chatbot answers, at least one cited paper could not be found: gpt-oss-120b 81.0 percent, Qwen3.8-27B 77.0 percent, gpt-oss-20b 81.7 percent of the answers it wrote.</desc>
+  <desc id="d">Left: on 763 test references, CiteProof flagged 98.9 percent of flawed references and 100 percent of retracted papers, wrongly warned about 6.3 percent of correct references and called 0.7 percent of real papers not found. Right: in about four out of five chatbot answers, at least one cited paper could not be found: gpt-oss-120b 81.0 percent, Qwen3.8-27B 78.5 percent, gpt-oss-20b 81.7 percent of the answers it wrote.</desc>
   <style>
     :root { --bg:#fafaf9; --ink:#1c1917; --muted:#57534e; --line:#e7e5e4; --track:#efedeb; --good:#15803d; --low:#1d4ed8; --bad:#b91c1c; }
     @media (prefers-color-scheme: dark) {
@@ -55,13 +55,13 @@
   <text class="val" x="860" y="146">81.0%</text>
 
   <text class="lab" x="508" y="190">Qwen3.8-27B (Groq)</text>
-  <rect class="track" x="508" y="200" width="340" height="22" rx="11"/><rect class="bar b" x="508" y="200" width="262" height="22" rx="11" style="animation-delay:.35s"/>
-  <text class="val" x="860" y="216">77.0%</text>
+  <rect class="track" x="508" y="200" width="340" height="22" rx="11"/><rect class="bar b" x="508" y="200" width="267" height="22" rx="11" style="animation-delay:.35s"/>
+  <text class="val" x="860" y="216">78.5%</text>
 
   <text class="lab" x="508" y="260">gpt-oss-20b (Kaggle, 115 answers written)</text>
   <rect class="track" x="508" y="270" width="340" height="22" rx="11"/><rect class="bar b" x="508" y="270" width="278" height="22" rx="11" style="animation-delay:.5s"/>
   <text class="val" x="860" y="286">81.7%</text>
 
-  <text class="sub" x="508" y="330">Blind check on a 203-reference sample: Cohen's kappa 0.89.</text>
+  <text class="sub" x="508" y="330">Blind check on a 203-reference sample: Cohen's kappa 0.90.</text>
   <text class="sub" x="508" y="348">Labelling is AI-assisted; manual review in progress.</text>
 </svg>

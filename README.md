@@ -213,7 +213,7 @@ The checker reads the index from `~/.cache/citeproof/retractions.sqlite` (or `$C
 ## Results
 
 <p align="center">
-  <img src="docs/assets/results.svg" alt="Reference checker on 763 test references: 98.9% of flawed references flagged, 100% of retracted papers flagged, 6.3% false alarms, 0.7% of real papers reported not found. Chatbot answers citing a paper CiteProof could not find: gpt-oss-120b 81.0%, Qwen3.8-27B 77.0%, gpt-oss-20b 81.7% of the answers it wrote." width="100%">
+  <img src="docs/assets/results.svg" alt="Reference checker on 763 test references: 98.9% of flawed references flagged, 100% of retracted papers flagged, 6.3% false alarms, 0.7% of real papers reported not found. Chatbot answers citing a paper CiteProof could not find: gpt-oss-120b 81.0%, Qwen3.8-27B 78.5%, gpt-oss-20b 81.7% of the answers it wrote." width="100%">
 </p>
 
 Every number here comes from a script in `src/citeproof/bench/` and a report in `bench/results/`. The gold sets are in `data/gold/`. 95% Wilson intervals are in brackets.
@@ -221,7 +221,7 @@ Every number here comes from a script in `src/citeproof/bench/` and a report in 
 | Benchmark | What it measures | Headline |
 |---|---|---|
 | [G1](#g1-reference-resolver) | Reference checking on 763 references with planted errors | 98.9% of flawed references flagged, 6.3% false alarms |
-| [Chatbot benchmark](#chatbot-citation-benchmark) | How often chatbots cite papers that cannot be found | About 4 in 5 answers; CiteProof agrees with blind labels at kappa 0.89 |
+| [Chatbot benchmark](#chatbot-citation-benchmark) | How often chatbots cite papers that cannot be found | About 4 in 5 answers; CiteProof agrees with blind labels at kappa 0.90 |
 | [G4](#g4-prompt-injection-guardrails) | Prompt-injection guardrails and bad input | All attacks blocked, 0 false alarms on 78,380 real sentences |
 | [G2](#g2-claim-verifier-on-public-datasets) | Claim verifier on public datasets | Macro-F1 0.488 on Citation-Integrity, 0.613 on SciFact |
 | [Cost](#cost-per-claim) | LLM cost of the claim cascade | $0.23 per 1,000 claims |
@@ -254,25 +254,26 @@ Because the fixes were found on this set, they were then checked once on a held-
 
 | Model | Answers with a reference CiteProof could not find | Answers with any problem reference | References checked | Verified | Wrong details | Not found |
 |---|---|---|---|---|---|---|
-| gpt-oss-120b | 81.0% [75.0-85.8] | 93.5% | 1,915 | 1.8% | 16.5% | 63.3% |
-| Qwen3.8-27B | 77.0% [70.7-82.3] | 95.0% | 1,143 | 6.2% | 15.8% | 60.3% |
+| gpt-oss-120b | 81.0% [75.0-85.8] | 93.0% | 1,909 | 1.6% | 16.2% | 63.7% |
+| Qwen3.8-27B | 78.5% [72.3-83.6] | 93.5% | 1,078 | 2.8% | 14.5% | 63.5% |
 
-- Both models produced references that CiteProof could not match to any record in PubMed, Crossref or Europe PMC in about four out of five answers. The difference between them (+4.0 points, 95% CI -0.5 to +9.0, McNemar p = 0.15) is not significant.
-- Fewer than 1 in 15 references matched a real paper with correct details. One telltale pattern: 219 of the 1,901 not-found references give a PMID ending in `12345` (for example `32212345`).
-- Qwen3.8-27B often repeated its reference list in a loop: 1,214 of its 2,357 references were word-for-word repeats in the same answer and are counted once.
+- Both models produced references that CiteProof could not match to any record in PubMed, Crossref or Europe PMC in about four out of five answers. The difference between them (+2.5 points, 95% CI -2.0 to +7.5, McNemar p = 0.41) is not significant.
+- Fewer than 1 in 30 references matched a real paper with correct details. One telltale pattern: 220 of the 1,900 not-found references give a PMID ending in `12345` (for example `32212345`).
+- Qwen3.8-27B often repeated its reference list in a loop: 1,111 of its 2,189 references were word-for-word repeats in the same answer and are counted once.
 
 **How often CiteProof's verdicts are right.** A blind sample of 203 references (`bench/results/chatbots-groq-final/sample.csv`) was labelled without seeing CiteProof's verdicts, using independent lookups: every DOI and PMID was checked in OpenAlex and every title searched in OpenAlex or Crossref (`sample-labelled.csv`, evidence in `label-evidence.jsonl`, scored in `agreement-labels.json`). Labelling is AI-assisted; manual review in progress, so treat these numbers as provisional.
 
-- Agreement on the 150 references where both gave a verdict: Cohen's kappa 0.89.
-- Of the references CiteProof called not found, the labeller also found no such paper for 80% with gpt-oss-120b (16 of 20, 95% CI 58-92%) and 95% with Qwen3.8-27B (20 of 21, 77-99%). Most of the rest are real papers with badly wrong details, so "not found" mostly, but not always, means fabricated.
+- Agreement on the 129 references where both gave a verdict: Cohen's kappa 0.90. For not found versus the rest on the same references, kappa is 0.87 (0.54 if CiteProof's `needs_review` is counted as "not not found").
+- 22 sample items turned out to be identifier-only fragments split off from the reference above them (a parser bug, now fixed); they are excluded as not references.
+- Of the references CiteProof called not found, the labeller also found no such paper for 80% with gpt-oss-120b (16 of 20, 95% CI 58-92%) and 95% with Qwen3.8-27B (19 of 20, 76-99%). Most of the rest are real papers with badly wrong details, so "not found" mostly, but not always, means fabricated.
 - CiteProof's 47 `needs_review` items split 28 not found and 19 wrong details.
 - The disagreements included at least two labeller mistakes and five CiteProof mistakes (a wrong journal verified twice, a prose-wrapped reference, a nickname citation, a same-titled retraction notice). All but the nickname case are fixed.
-- All verdict rates and agreement figures above were recomputed with the fixed code on 28 Dec 2026 (every reference rechecked, no upstream failures). Before the fixes, gpt-oss-120b's not-found rate was 67.1% and kappa was 0.85.
+- All verdict rates and agreement figures above were recomputed with the fixed code on 29 Dec 2026 (every reference rechecked, no upstream failures).
 
 **gpt-oss-20b, reported separately** ([report](bench/results/chatbots-kaggle-20b/report.md)). Groq's free tier could only give it 7,000 output tokens, so it was re-run on a Kaggle T4 GPU through Ollama ([`kaggle/citeproof_bench_gpt_oss_20b.ipynb`](kaggle/citeproof_bench_gpt_oss_20b.ipynb)) with 16,384 output tokens, temperature 0, on 24 December 2026. Because the runtime and token limit differ, it is not in the paired comparison.
 
 - In 85 of 200 prompts it reasoned until the 16,384-token limit and wrote no answer at all, mostly on the harder prompt types.
-- Of the 115 answers it did write, 81.7% [73.7-87.7] contain a reference CiteProof could not find, and only 10 of its 748 references (1.3%) matched a real paper with correct details. On the same 115 prompts, gpt-oss-120b's rate is 72.2% and Qwen3.8-27B's is 67.8% (descriptive only, not tested).
+- Of the 115 answers it did write, 81.7% [73.7-87.7] contain a reference CiteProof could not find, and only 7 of its 740 references (0.9%) matched a real paper with correct details. On the same 115 prompts, gpt-oss-120b's rate is 71.3% and Qwen3.8-27B's is 68.7% (descriptive only, not tested).
 
 ### G4: prompt-injection guardrails
 

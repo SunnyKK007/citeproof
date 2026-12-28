@@ -160,7 +160,8 @@ model or CiteProof's verdict.
 
 - Sampling: strata are (model, CiteProof verdict); up to `--per-stratum` references are drawn
   from each with a seeded RNG. Rare verdicts are oversampled; `sample-key.csv` keeps each
-  stratum's size and sample count so rates can be reweighted.
+  stratum's size and sample count so rates can be reweighted, and `stratum_verdict` keeps the
+  verdict each reference was sampled on after `citeproof_verdict` is updated by a recheck.
 - Blinding: `sample.csv` holds only the sample id and the reference text, in shuffled
   order. Model, CiteProof verdict and matched record are in `sample-key.csv`, which
   annotators must not see.
@@ -168,9 +169,22 @@ model or CiteProof's verdict.
   `unsure`; `human_is_reference` is `no` when the extracted text is not a reference at all
   (an extraction error). Annotators search PubMed, Crossref, Europe PMC, Google Scholar and
   the DOI resolver; a reference is `not_found` only when no work with that title and
-  substantially those authors exists.
-- Agreement: `kappa` reports Cohen's kappa over all verdicts (leaving out CiteProof's
-  `needs_review`, which has no human label), kappa for `not_found` versus the rest, the share
+  substantially those authors exists. Hard cases:
+  - *Mixed-up references* (the title of one paper with the authors, journal or identifiers
+    of another): `wrong_metadata` when the cited title is a real paper; `not_found` when no
+    paper has that title, even if the DOI or PMID resolves to an unrelated paper.
+  - *References without a title*: `verified` when the identifiers agree with each other and
+    with every detail given; `wrong_metadata` when they point to different papers or
+    contradict a detail; `not_found` when none resolves and no paper matches the authors,
+    journal and year; otherwise `unsure`.
+  - *Identifier-only fragments* (a DOI, PMID or page range split off from the reference
+    above it): `human_is_reference = no`. The parser now attaches such lines to the
+    preceding reference, so new samples should not contain them.
+  - Page range and journal are checked as well as title, first author and year; a wrong
+    page range or journal is `wrong_metadata`.
+- Agreement: `kappa` reports Cohen's kappa over all verdicts and kappa for `not_found`
+  versus the rest, both leaving out CiteProof's `needs_review` (which has no human label);
+  the `not_found` kappa that counts `needs_review` as "not `not_found`" is also given. Then the share
   of CiteProof `not_found` references the annotator confirmed per model (with a Wilson
   interval), and the confusion counts. Rows marked `unsure`, unlabelled, or not a
   reference are excluded and counted. Ideally two annotators label independently and their

@@ -278,7 +278,8 @@ $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "
 setTheme(document.documentElement.dataset.theme);
 $("keys").onclick = () => $("help").showModal();
 $("guide").innerHTML = LABELS.map((l, n) => `<div><dt><span class="dot" style="--c:var(--c-${l})"></span>${META[l][0]} <kbd>${n + 1}</kbd></dt><dd>${META[l][2]}</dd></div>`).join("")
-  + `<div><dt><span class="dot" style="--c:var(--c-no)"></span>Not a citation <kbd>0</kbd></dt><dd>A heading, a sentence or a bare URL. Excluded from scoring.</dd></div>`;
+  + `<div><dt><span class="dot" style="--c:var(--c-no)"></span>Not a citation <kbd>0</kbd></dt><dd>A heading, a sentence, a bare URL, or a fragment holding only a DOI, PMID or page range split off from the reference above it. Excluded from scoring.</dd></div>`
+  + `<div><dt>Hard cases</dt><dd><b>Mixed-up reference</b> (title of one paper, authors, journal or identifiers of another): Incorrect details if the cited title is a real paper; Not found if no paper has that title, even when the DOI or PMID opens some other paper.<br><b>No title</b>: Verified if the identifiers agree with each other and with every detail given; Incorrect details if they point to different papers or contradict a detail; Not found if none resolves and nothing matches the authors, journal and year; otherwise Unsure.<br><b>Check page ranges and the journal</b> as well as title, author and year: a wrong page range or journal is Incorrect details.</dd></div>`;
 
 function parseCSV(text) {
   const out = []; let row = [], f = "", q = false;

@@ -24,6 +24,14 @@ DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"'<>,;\]]+", re.I)
 CROSSREF = "https://api.crossref.org/works"
 PMID = re.compile(r"\bPMID\W{0,6}(\d{5,9})\b", re.I)  # also "Pmid: [123]", "**PMID:** 123"
 QUOTED = re.compile(r"[\"“”']([^\"“”]{25,300})[\"“”']")
+LABELLED = re.compile(r"\btitle\W{0,6}:\W{0,6}([^;\n]{25,300})", re.I)  # "**Title:** ..."
+ITALIC = re.compile(r"(?<![*_])[*_]([^*_\n]{25,300})[*_](?![*_])")  # "*Title*", not "**bold**"
+
+
+def titles_in(ref: str) -> list[str]:
+    """Candidate titles: quoted, labelled ("Title: ...") or in Markdown italics."""
+    found = [m.strip(" *_.") for rx in (LABELLED, QUOTED, ITALIC) for m in rx.findall(ref)]
+    return list(dict.fromkeys(t for t in found if len(t) >= 25))
 
 
 def clean(text: str) -> str:
@@ -98,7 +106,7 @@ def evidence(ref: str) -> dict:
     for pmid in dict.fromkeys(PMID.findall(ref)):
         w = get(f"{API}/pmid:{pmid}")
         out["by_pmid"].append({"pmid": pmid, "record": brief(w) if w and "error" not in w else w})
-    titles = [t.strip() for t in QUOTED.findall(ref)]
+    titles = titles_in(ref)
     if titles:
         out["by_title"] = search(titles[0])
     out["by_text"] = search(text)

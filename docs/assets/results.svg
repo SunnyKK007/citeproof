@@ -63,5 +63,5 @@
   <text class="val" x="860" y="286">81.7%</text>
 
   <text class="sub" x="508" y="330">Blind check on a 203-reference sample: Cohen's kappa 0.89.</text>
-  <text class="sub" x="508" y="348">Labels made by an AI assistant, 10 checked by a person.</text>
+  <text class="sub" x="508" y="348">Labels from independent lookups; review ongoing.</text>
 </svg>

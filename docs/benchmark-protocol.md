@@ -201,7 +201,7 @@ model or CiteProof's verdict.
   measures the second error on the sample; the first is not measured and pushes counts down.
 - **Upstream coverage.** Papers missing from PubMed, Crossref and Europe PMC (some books,
   conference abstracts, very recent or non-English work) come back `not_found` although
-  they exist. The human check catches these on the sample.
+  they exist. The manual check catches these on the sample.
 - **Retraction status** depends on the date of checking and on the retraction index used;
   record both.
 - **Prompt set.** 200 English prompts written by one author in six areas; they invite

@@ -2,7 +2,7 @@
 
 Prompts: `data/benchmark/prompts.jsonl`, sha256 `06a953d21c63a008dd586a498469fa6ff44f7e6fb3ef6a46b931b436fdf261a2`.
 Method: docs/benchmark-protocol.md. Verdicts are CiteProof's; "not found" counts as
-fabricated only after the human check on the verification sample. 95% Wilson
+fabricated only after the manual check on the verification sample. 95% Wilson
 intervals in brackets; reference-level intervals treat references as independent,
 although references in one answer are not. A reference repeated word for word in the
 same answer is counted once.

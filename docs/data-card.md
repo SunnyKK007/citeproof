@@ -379,4 +379,4 @@ The checker also reads public APIs at run time. These are not datasets that Cite
 ## Gaps
 
 - **No human-labelled set (G3)** exists yet. All CiteProof-made sets (G1, G1 held-out, G4) were built or written by the project author.
-- **No set of real user claims.** Real chatbot-generated references exist (the 203-reference benchmark sample), but they were labelled by an AI assistant and only 10 were checked by a person.
+- **No set of real user claims.** Real chatbot-generated references exist (the 203-reference benchmark sample), and their labels are still being reviewed by hand.

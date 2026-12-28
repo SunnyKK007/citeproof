@@ -749,7 +749,7 @@ def render_markdown(rep: dict[str, Any], prompts_sha256: str | None = None) -> s
         lines.append(f"Prompts: `data/benchmark/prompts.jsonl`, sha256 `{prompts_sha256}`.")
     lines += [
         'Method: docs/benchmark-protocol.md. Verdicts are CiteProof\'s; "not found" counts as',
-        "fabricated only after the human check on the verification sample. 95% Wilson",
+        "fabricated only after the manual check on the verification sample. 95% Wilson",
         "intervals in brackets; reference-level intervals treat references as independent,",
         "although references in one answer are not. A reference repeated word for word in the",
         "same answer is counted once.",

@@ -496,8 +496,9 @@ def test_sample_and_agreement(tmp_path: Path) -> None:
     rows = list(csv.DictReader(sheet.open()))
     keys = {r["sample_id"]: r for r in csv.DictReader(key.open())}
     assert n == len(rows) == len(keys)
-    strata = Counter((k["model"], k["citeproof_verdict"]) for k in keys.values())
+    strata = Counter((k["model"], k["stratum_verdict"]) for k in keys.values())
     assert strata[("x:a", "not_found")] == 2  # 3 available, capped at 2
+    assert all(k["stratum_verdict"] == k["citeproof_verdict"] for k in keys.values())
     assert strata[("x:a", "retracted")] == 1
     assert set(rows[0]) == set(cb.ANNOTATION_COLUMNS)  # blind: no model, no verdict
     assert all(r["human_label"] == "" for r in rows)
@@ -529,6 +530,8 @@ def test_sample_and_agreement(tmp_path: Path) -> None:
     assert conf["k"] == conf["n"] - 1
     needs_review = sum(k["citeproof_verdict"] == "needs_review" for k in keys.values())
     assert res["kappa_all_verdicts_n"] <= res["labelled"] - needs_review + 1
+    # both kappas score the same population unless asked otherwise
+    assert "kappa_not_found_vs_rest_incl_needs_review" in res
 
 
 def test_report_counts_a_repeated_reference_once() -> None:

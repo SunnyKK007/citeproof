@@ -852,6 +852,7 @@ KEY_COLUMNS = [
     "ref_index",
     "stratum_size",
     "stratum_sampled",
+    "stratum_verdict",
     "citeproof_verdict",
     "confidence",
     "flags",
@@ -872,7 +873,8 @@ def sample(
 
     Strata are (model, CiteProof verdict); up to per_stratum references are drawn from each,
     so rare verdicts are oversampled. stratum_size and stratum_sampled in the key allow
-    reweighting. The annotation sheet hides the model and the verdict and is shuffled.
+    reweighting; stratum_verdict keeps the sampling verdict when citeproof_verdict is later
+    updated by a recheck. The annotation sheet hides the model and the verdict and is shuffled.
     """
     strata: dict[tuple[str, str], list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
     for c in sorted(_latest(checks).values(), key=lambda r: (r["model"], r["prompt_id"])):
@@ -914,6 +916,7 @@ def sample(
                     "ref_index": r["index"],
                     "stratum_size": size,
                     "stratum_sampled": n,
+                    "stratum_verdict": r["verdict"],
                     "citeproof_verdict": r["verdict"],
                     "confidence": r["confidence"],
                     "flags": ";".join(r["flags"]),
@@ -959,7 +962,11 @@ def agreement(annotated_csv: Path, key_csv: Path) -> dict[str, Any]:
     decided = [(c, h) for c, h, _ in pairs if c != "needs_review"]
     out["kappa_all_verdicts"] = cohen_kappa([c for c, _ in decided], [h for _, h in decided])
     out["kappa_all_verdicts_n"] = len(decided)
+    # same population as above; the variant counting needs_review as "not not_found" is kept
     out["kappa_not_found_vs_rest"] = cohen_kappa(
+        [str(c == FABRICATED) for c, _ in decided], [str(h == FABRICATED) for _, h in decided]
+    )
+    out["kappa_not_found_vs_rest_incl_needs_review"] = cohen_kappa(
         [str(x == FABRICATED) for x in cp], [str(x == FABRICATED) for x in hu]
     )
     # per model: strata are sampled equally, so pooling would weight models unequally

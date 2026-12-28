@@ -24,3 +24,6 @@ data/synthetic/
 # Raw chatbot answers and the annotator key (publish only per docs/benchmark-protocol.md)
 bench/results/chatbots/
 bench/results/*/sample-key.csv
+
+# Raw working folder from the Groq benchmark runs (final merged results are in chatbots-groq-final)
+bench/results/chatbots-groq/

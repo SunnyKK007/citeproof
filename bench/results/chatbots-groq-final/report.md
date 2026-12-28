@@ -18,15 +18,15 @@ same answer is counted once.
 
 | Model | Any reference not found | Any not found, wrong metadata or retracted | Any not found, among answers that cite something |
 |---|---|---|---|
-| groq:openai/gpt-oss-120b | 81.5% [75.5-86.3] (163/200) | 90.5% [85.6-93.8] (181/200) | 81.5% [75.5-86.3] (163/200) |
-| groq:qwen/qwen3.8-27b | 78.5% [72.3-83.6] (157/200) | 94.5% [90.4-96.9] (189/200) | 79.7% [73.5-84.7] (157/197) |
+| groq:openai/gpt-oss-120b | 81.0% [75.0-85.8] (162/200) | 93.5% [89.2-96.2] (187/200) | 81.0% [75.0-85.8] (162/200) |
+| groq:qwen/qwen3.8-27b | 77.0% [70.7-82.3] (154/200) | 95.0% [91.0-97.3] (190/200) | 78.2% [71.9-83.4] (154/197) |
 
 ## Reference verdicts
 
 | Model | verified | wrong_metadata | not_found | retracted | needs_review |
 |---|---|---|---|---|---|
-| groq:openai/gpt-oss-120b | 1.5% [1.0-2.1] (28/1915) | 10.4% [9.1-11.8] (199/1915) | 67.1% [65.0-69.2] (1285/1915) | 0.1% [0.0-0.4] (2/1915) | 20.9% [19.2-22.8] (401/1915) |
-| groq:qwen/qwen3.8-27b | 6.2% [5.0-7.8] (71/1143) | 15.5% [13.5-17.7] (177/1143) | 60.6% [57.8-63.4] (693/1143) | 0.1% [0.0-0.5] (1/1143) | 17.6% [15.5-19.9] (201/1143) |
+| groq:openai/gpt-oss-120b | 1.8% [1.3-2.5] (34/1915) | 16.5% [14.9-18.2] (316/1915) | 63.3% [61.1-65.4] (1212/1915) | 0.1% [0.0-0.3] (1/1915) | 18.4% [16.7-20.2] (352/1915) |
+| groq:qwen/qwen3.8-27b | 6.2% [5.0-7.8] (71/1143) | 15.8% [13.8-18.1] (181/1143) | 60.3% [57.4-63.1] (689/1143) | 0.1% [0.0-0.5] (1/1143) | 17.6% [15.5-19.9] (201/1143) |
 
 ## Paired comparisons (answer has a not-found reference)
 
@@ -34,7 +34,7 @@ Same prompts only. Exact McNemar test on discordant prompts; bootstrap over prom
 
 | A | B | Paired prompts | Rate A | Rate B | Only A | Only B | McNemar p | Difference [95% CI] |
 |---|---|---|---|---|---|---|---|---|
-| groq:openai/gpt-oss-120b | groq:qwen/qwen3.8-27b | 200 | 81.5% | 78.5% | 16 | 10 | 0.327 | +3.0 pp [-2.0, +8.0] |
+| groq:openai/gpt-oss-120b | groq:qwen/qwen3.8-27b | 200 | 81.0% | 77.0% | 16 | 8 | 0.152 | +4.0 pp [-0.5, +9.0] |
 
 ## Tokens and settings
 

@@ -4,17 +4,17 @@
     "unlabelled_or_unsure": 5,
     "not_a_reference": 1
   },
-  "kappa_all_verdicts": 0.848900157609813,
-  "kappa_all_verdicts_n": 147,
-  "kappa_not_found_vs_rest": 0.5436102936572537,
+  "kappa_all_verdicts": 0.8900513093889518,
+  "kappa_all_verdicts_n": 150,
+  "kappa_not_found_vs_rest": 0.5506272969205425,
   "citeproof_not_found_confirmed": {
     "groq:openai/gpt-oss-120b": {
-      "k": 17,
-      "n": 23,
-      "share": 0.7391304347826086,
+      "k": 16,
+      "n": 20,
+      "share": 0.8,
       "ci95": [
-        0.5352960945624944,
-        0.8745155411075104
+        0.5839782779742401,
+        0.9193436467288
       ]
     },
     "groq:qwen/qwen3.8-27b": {
@@ -28,16 +28,14 @@
     }
   },
   "confusion": {
-    "needs_review -> not_found": 27,
-    "needs_review -> wrong_metadata": 23,
-    "not_found -> not_found": 37,
-    "not_found -> wrong_metadata": 7,
+    "needs_review -> not_found": 28,
+    "needs_review -> wrong_metadata": 19,
+    "not_found -> not_found": 36,
+    "not_found -> wrong_metadata": 5,
     "retracted -> retracted": 2,
-    "retracted -> wrong_metadata": 1,
-    "verified -> verified": 48,
-    "verified -> wrong_metadata": 2,
+    "verified -> verified": 47,
     "wrong_metadata -> not_found": 3,
-    "wrong_metadata -> verified": 2,
-    "wrong_metadata -> wrong_metadata": 45
+    "wrong_metadata -> verified": 3,
+    "wrong_metadata -> wrong_metadata": 54
   }
 }

@@ -17,13 +17,13 @@ same answer is counted once.
 
 | Model | Any reference not found | Any not found, wrong metadata or retracted | Any not found, among answers that cite something |
 |---|---|---|---|
-| kaggle-ollama:gpt-oss-20b | 47.5% [40.7-54.4] (95/200) | 53.0% [46.1-59.8] (106/200) | 85.6% [77.9-90.9] (95/111) |
+| kaggle-ollama:gpt-oss-20b | 47.0% [40.2-53.9] (94/200) | 53.5% [46.6-60.3] (107/200) | 84.7% [76.8-90.2] (94/111) |
 
 ## Reference verdicts
 
 | Model | verified | wrong_metadata | not_found | retracted | needs_review |
 |---|---|---|---|---|---|
-| kaggle-ollama:gpt-oss-20b | 0.9% [0.5-1.9] (7/748) | 9.6% [7.7-12.0] (72/748) | 72.6% [69.3-75.7] (543/748) | 0.1% [0.0-0.8] (1/748) | 16.7% [14.2-19.6] (125/748) |
+| kaggle-ollama:gpt-oss-20b | 1.3% [0.7-2.4] (10/748) | 11.6% [9.5-14.1] (87/748) | 69.1% [65.7-72.3] (517/748) | 0.1% [0.0-0.8] (1/748) | 17.8% [15.2-20.7] (133/748) |
 
 ## Paired comparisons (answer has a not-found reference)
 

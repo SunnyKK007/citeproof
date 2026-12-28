@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
+  <title id="t">CiteProof command-line demo</title>
+  <desc id="d">Running citeproof on four references prints one verdict each: verified, wrong details with the year and first page that differ, not found, and retracted, then a summary line.</desc>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; fill: #d6d3d1; white-space: pre; }
+    .win { fill: #1c1917; stroke: #3a3532; }
+    .bar { fill: #292524; }
+    .title { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 12px; fill: #a8a29e; }
+    .dot { fill: #57534e; }
+    .p { fill: #60a5fa; } .c { fill: #f5f5f4; }
+    .ok { fill: #4ade80; font-weight: 700; } .warn { fill: #facc15; font-weight: 700; }
+    .bad { fill: #f87171; font-weight: 700; } .ret { fill: #c4b5fd; font-weight: 700; }
+    .m { fill: #a8a29e; } .d { fill: #fde68a; }
+    .l1,.l2,.l3,.l4,.l5 { opacity: 0; animation: 16s steps(1, end) infinite both; }
+    .l1 { animation-name: s1; } @keyframes s1 { 0%, 8% { opacity: 0; } 9%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
+    .l2 { animation-name: s2; } @keyframes s2 { 0%, 15% { opacity: 0; } 16%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
+    .l3 { animation-name: s3; } @keyframes s3 { 0%, 23% { opacity: 0; } 24%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
+    .l4 { animation-name: s4; } @keyframes s4 { 0%, 30% { opacity: 0; } 31%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
+    .l5 { animation-name: s5; } @keyframes s5 { 0%, 38% { opacity: 0; } 39%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
+    .type { clip-path: inset(0 100% 0 0); animation: type 16s steps(22, end) infinite both; }
+    @keyframes type { 0% { clip-path: inset(0 100% 0 0); } 7% { clip-path: inset(0 0 0 0); } 92% { clip-path: inset(0 0 0 0); } 93%, 100% { clip-path: inset(0 100% 0 0); } }
+    @media (prefers-reduced-motion: reduce) { .l1, .l2, .l3, .l4, .l5, .type { animation: none; opacity: 1; clip-path: none; } }
+  </style>
+  <rect class="win" x="0.5" y="0.5" width="959" height="399" rx="12"/>
+  <path class="bar" d="M1 12 a11 11 0 0 1 11 -11 h936 a11 11 0 0 1 11 11 v22 h-958 z"/>
+  <circle class="dot" cx="22" cy="18" r="5"/><circle class="dot" cx="40" cy="18" r="5"/><circle class="dot" cx="58" cy="18" r="5"/>
+  <text class="title" x="480" y="22" text-anchor="middle">citeproof examples/refs.txt</text>
+
+  <text x="24" y="62"><tspan class="p">$ </tspan><tspan class="c type">citeproof examples/refs.txt</tspan></text>
+
+  <g class="l1"><text x="24" y="94"><tspan>[1] </tspan><tspan class="ok">VERIFIED</tspan><tspan class="m">  (confidence 1.00)</tspan></text>
+    <text x="24" y="114"><tspan class="m">    found:   </tspan><tspan>Reduction in the incidence of type 2 diabetes ... (2002) doi:10.1056/nejmoa012512</tspan></text>
+    <text x="24" y="134"><tspan class="m">    why:     </tspan><tspan>Matches a real record on every stated field.</tspan></text></g>
+
+  <g class="l2"><text x="24" y="166"><tspan>[2] </tspan><tspan class="warn">WRONG DETAILS</tspan><tspan class="m">  (confidence 0.86)</tspan></text>
+    <text x="24" y="186"><tspan class="m">    found:   </tspan><tspan>Highly accurate protein structure prediction with AlphaFold (2021)</tspan></text>
+    <text x="24" y="206"><tspan class="m">    differs: </tspan><tspan class="d">year: cited '2020', actual '2021'</tspan></text>
+    <text x="24" y="226"><tspan class="m">    differs: </tspan><tspan class="d">first_page: cited '600', actual '583'</tspan></text></g>
+
+  <g class="l3"><text x="24" y="258"><tspan>[3] </tspan><tspan class="bad">NOT FOUND</tspan><tspan class="m">  (confidence 0.47)</tspan></text>
+    <text x="24" y="278"><tspan class="m">    why:     </tspan><tspan>No record in PubMed, Crossref or Europe PMC matches this reference.</tspan></text></g>
+
+  <g class="l4"><text x="24" y="310"><tspan>[4] </tspan><tspan class="ret">RETRACTED</tspan><tspan class="m">  (confidence 1.00)</tspan></text>
+    <text x="24" y="330"><tspan class="m">    why:     </tspan><tspan>This paper exists but has been retracted.</tspan></text></g>
+
+  <g class="l5"><text x="24" y="370"><tspan class="c">Summary: </tspan><tspan class="ok">1 verified</tspan><tspan>, </tspan><tspan class="warn">1 wrong details</tspan><tspan>, </tspan><tspan class="bad">1 not found</tspan><tspan>, </tspan><tspan class="ret">1 retracted</tspan></text></g>
+</svg>

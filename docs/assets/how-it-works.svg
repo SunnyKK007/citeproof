@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-labelledby="t d">
+  <title id="t">How CiteProof checks a reference list</title>
+  <desc id="d">Four references go in. CiteProof parses each one, looks it up in PubMed, Crossref, Europe PMC and an offline retraction index, compares every field, and returns one verdict per reference: verified, wrong details, not found or retracted.</desc>
+  <style>
+    :root { --bg:#fafaf9; --panel:#ffffff; --ink:#1c1917; --muted:#57534e; --line:#e7e5e4; --accent:#1d4ed8; --accent-bg:#eff6ff;
+            --ok:#15803d; --ok-bg:#f0fdf4; --warn:#a16207; --warn-bg:#fefce8; --bad:#b91c1c; --bad-bg:#fef2f2; --info:#6d28d9; --info-bg:#f5f3ff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#0c0a09; --panel:#1c1917; --ink:#f5f5f4; --muted:#a8a29e; --line:#3a3532; --accent:#60a5fa; --accent-bg:#0f1e3a;
+              --ok:#4ade80; --ok-bg:#052e16; --warn:#facc15; --warn-bg:#2a2205; --bad:#f87171; --bad-bg:#2a0a0a; --info:#c4b5fd; --info-bg:#1e1636; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .bg { fill: var(--bg); stroke: var(--line); }
+    .card { fill: var(--panel); stroke: var(--line); }
+    .h { font-size: 13px; font-weight: 700; letter-spacing: .04em; fill: var(--muted); }
+    .s { font-size: 12px; fill: var(--muted); }
+    .ref { font-size: 12.5px; }
+    .src { fill: var(--accent-bg); stroke: var(--accent); }
+    .srct { font-size: 13px; font-weight: 600; fill: var(--accent); }
+    .wire { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 5 7; opacity: .55; animation: flow 1.2s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -24; } }
+    .field { font-size: 12px; fill: var(--ink); }
+    .tick { fill: var(--ok); font-size: 12px; font-weight: 700; opacity: 0; animation: tick 8s ease-in-out infinite both; }
+    @keyframes tick { 0%,6% { opacity: 0; } 12%,85% { opacity: 1; } 95%,100% { opacity: 0; } }
+    .chip { opacity: 0; animation: chip 8s ease-out infinite both; }
+    @keyframes chip { 0%,10% { opacity: 0; transform: translateX(-10px); } 18%,90% { opacity: 1; transform: translateX(0); } 97%,100% { opacity: 0; transform: translateX(0); } }
+    .ok rect { fill: var(--ok-bg); stroke: var(--ok); } .ok text { fill: var(--ok); }
+    .warn rect { fill: var(--warn-bg); stroke: var(--warn); } .warn text { fill: var(--warn); }
+    .bad rect { fill: var(--bad-bg); stroke: var(--bad); } .bad text { fill: var(--bad); }
+    .ret rect { fill: var(--info-bg); stroke: var(--info); } .ret text { fill: var(--info); }
+    .v { font-size: 13px; font-weight: 700; } .vs { font-size: 11px; }
+    .pulse { fill: var(--accent); animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .wire, .tick, .chip, .pulse { animation: none; opacity: 1; } }
+  </style>
+
+  <rect class="bg" x="0.5" y="0.5" width="959" height="359" rx="16"/>
+
+  <!-- 1. input -->
+  <text class="h" x="28" y="36">1  YOUR REFERENCES</text>
+  <g>
+    <rect class="card" x="24" y="52" width="218" height="58" rx="8"/>
+    <text class="ref" x="36" y="74">Knowler WC, et al.</text><text class="s" x="36" y="94">N Engl J Med. 2002</text>
+    <rect class="card" x="24" y="120" width="218" height="58" rx="8"/>
+    <text class="ref" x="36" y="142">Jumper J, et al. AlphaFold.</text><text class="s" x="36" y="162">Nature. 2020;596:600</text>
+    <rect class="card" x="24" y="188" width="218" height="58" rx="8"/>
+    <text class="ref" x="36" y="210">Sharma P, Gupta R. Quantum</text><text class="s" x="36" y="230">lncRNA oscillators... 2023</text>
+    <rect class="card" x="24" y="256" width="218" height="58" rx="8"/>
+    <text class="ref" x="36" y="278">Wakefield AJ, et al.</text><text class="s" x="36" y="298">Lancet. 1998;351:637</text>
+  </g>
+  <text class="s" x="28" y="340">Paste text, or upload a PDF or Word file</text>
+
+  <!-- wires input -> parse -->
+  <path class="wire" d="M242 81 C 262 81, 262 183, 282 183"/>
+  <path class="wire" d="M242 149 C 262 149, 262 183, 282 183"/>
+  <path class="wire" d="M242 217 C 262 217, 262 183, 282 183"/>
+  <path class="wire" d="M242 285 C 262 285, 262 183, 282 183"/>
+
+  <!-- 2. parse and compare -->
+  <text class="h" x="286" y="36">2  PARSE AND COMPARE</text>
+  <rect class="card" x="282" y="52" width="196" height="262" rx="8"/>
+  <text class="field" x="298" y="82">DOI, PMID, PMCID</text>   <text class="tick" x="458" y="82" style="animation-delay:0s">&#10003;</text>
+  <text class="field" x="298" y="116">Title</text>             <text class="tick" x="458" y="116" style="animation-delay:.25s">&#10003;</text>
+  <text class="field" x="298" y="150">First author</text>      <text class="tick" x="458" y="150" style="animation-delay:.5s">&#10003;</text>
+  <text class="field" x="298" y="184">Year</text>              <text class="tick" x="458" y="184" style="animation-delay:.75s">&#10003;</text>
+  <text class="field" x="298" y="218">Journal</text>           <text class="tick" x="458" y="218" style="animation-delay:1s">&#10003;</text>
+  <text class="field" x="298" y="252">Volume, pages</text>     <text class="tick" x="458" y="252" style="animation-delay:1.25s">&#10003;</text>
+  <text class="s" x="298" y="292">8 citation styles, including</text>
+  <text class="s" x="298" y="306">chatbot Markdown</text>
+
+  <!-- wires parse <-> sources -->
+  <path class="wire" d="M478 183 C 500 183, 500 87, 522 87"/>
+  <path class="wire" d="M478 183 C 500 183, 500 145, 522 145"/>
+  <path class="wire" d="M478 183 C 500 183, 500 203, 522 203"/>
+  <path class="wire" d="M478 183 C 500 183, 500 261, 522 261"/>
+
+  <!-- 3. sources -->
+  <text class="h" x="526" y="36">3  LOOK UP</text>
+  <rect class="src" x="522" y="66" width="170" height="42" rx="21"/><text class="srct" x="607" y="92" text-anchor="middle">PubMed</text>
+  <rect class="src" x="522" y="124" width="170" height="42" rx="21"/><text class="srct" x="607" y="150" text-anchor="middle">Crossref</text>
+  <rect class="src" x="522" y="182" width="170" height="42" rx="21"/><text class="srct" x="607" y="208" text-anchor="middle">Europe PMC</text>
+  <rect class="src" x="522" y="240" width="170" height="42" rx="21"/><text class="srct" x="607" y="266" text-anchor="middle">Retraction index</text>
+  <circle class="pulse" cx="536" cy="87" r="4"/><circle class="pulse" cx="536" cy="145" r="4" style="animation-delay:.5s"/>
+  <circle class="pulse" cx="536" cy="203" r="4" style="animation-delay:1s"/><circle class="pulse" cx="536" cy="261" r="4" style="animation-delay:1.5s"/>
+  <text class="s" x="526" y="306">Parallel, cached, rate-limited</text>
+
+  <!-- wires sources -> verdicts -->
+  <path class="wire" d="M692 87 C 712 87, 712 81, 732 81"/>
+  <path class="wire" d="M692 145 C 712 145, 712 149, 732 149"/>
+  <path class="wire" d="M692 203 C 712 203, 712 217, 732 217"/>
+  <path class="wire" d="M692 261 C 712 261, 712 285, 732 285"/>
+
+  <!-- 4. verdicts -->
+  <text class="h" x="736" y="36">4  VERDICT AND EVIDENCE</text>
+  <g class="chip ok" style="animation-delay:0s">
+    <rect x="732" y="52" width="204" height="58" rx="8"/>
+    <text class="v" x="746" y="76">VERIFIED</text><text class="vs" x="746" y="96">Every stated field matches</text>
+  </g>
+  <g class="chip warn" style="animation-delay:.45s">
+    <rect x="732" y="120" width="204" height="58" rx="8"/>
+    <text class="v" x="746" y="144">WRONG DETAILS</text><text class="vs" x="746" y="164">Year 2020 is 2021; page 600 is 583</text>
+  </g>
+  <g class="chip bad" style="animation-delay:.9s">
+    <rect x="732" y="188" width="204" height="58" rx="8"/>
+    <text class="v" x="746" y="212">NOT FOUND</text><text class="vs" x="746" y="232">No such paper in 3 indexes</text>
+  </g>
+  <g class="chip ret" style="animation-delay:1.35s">
+    <rect x="732" y="256" width="204" height="58" rx="8"/>
+    <text class="v" x="746" y="280">RETRACTED</text><text class="vs" x="746" y="300">Retraction notice found</text>
+  </g>
+  <text class="s" x="736" y="340">Verdicts CiteProof gives these four</text>
+</svg>

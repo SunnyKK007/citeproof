@@ -261,7 +261,7 @@ Because the fixes were found on this set, they were then checked once on a held-
 - Fewer than 1 in 15 references matched a real paper with correct details. One telltale pattern: 219 of the 1,901 not-found references give a PMID ending in `12345` (for example `32212345`).
 - Qwen3.8-27B often repeated its reference list in a loop: 1,214 of its 2,357 references were word-for-word repeats in the same answer and are counted once.
 
-**How often CiteProof's verdicts are right.** A blind sample of 203 references (`bench/results/chatbots-groq-final/sample.csv`) was labelled without seeing CiteProof's verdicts, using independent lookups: every DOI and PMID was checked in OpenAlex and every title searched in OpenAlex or Crossref (`sample-labelled.csv`, evidence in `label-evidence.jsonl`, scored in `agreement-labels.json`). Manual review of the labels is ongoing, so treat these numbers as provisional.
+**How often CiteProof's verdicts are right.** A blind sample of 203 references (`bench/results/chatbots-groq-final/sample.csv`) was labelled without seeing CiteProof's verdicts, using independent lookups: every DOI and PMID was checked in OpenAlex and every title searched in OpenAlex or Crossref (`sample-labelled.csv`, evidence in `label-evidence.jsonl`, scored in `agreement-labels.json`). Labelling is AI-assisted; manual review in progress, so treat these numbers as provisional.
 
 - Agreement on the 150 references where both gave a verdict: Cohen's kappa 0.89.
 - Of the references CiteProof called not found, the labeller also found no such paper for 80% with gpt-oss-120b (16 of 20, 95% CI 58-92%) and 95% with Qwen3.8-27B (20 of 21, 77-99%). Most of the rest are real papers with badly wrong details, so "not found" mostly, but not always, means fabricated.
@@ -439,7 +439,7 @@ Model and data documentation:
 
 - **"Not found" is not proof of fabrication.** In the chatbot sample, 5 of the 41 references CiteProof called not found were real papers with badly wrong details. Papers cited only by a nickname ("Horvath clock") are not found.
 - **The claim verifier is modest.** Macro-F1 is 0.488 on Citation-Integrity, and it does not transfer to HealthVer. Treat MISREPRESENTS as a prompt to read the paper, not a finding.
-- **The benchmark labels are still being reviewed.** Agreement figures may shift slightly as manual review continues.
+- **Labelling is AI-assisted; manual review in progress.** Agreement figures may shift slightly as review continues.
 - **Files:** scanned PDFs (no text layer) and old `.doc` Word files are not supported. Two-column PDFs can sometimes break a reference across columns, which is why the web app shows the extracted list for review first.
 - **Coverage:** CiteProof checks against PubMed, Crossref and Europe PMC. Books, theses and some conference papers are poorly covered there, so they can come back as not found or "check by hand".
 

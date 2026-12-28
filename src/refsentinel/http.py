@@ -212,7 +212,7 @@ class HttpClient:
         self.mailto = os.getenv("REFSENTINEL_MAILTO", "").strip()
         from . import __version__  # here, not at import time: the package imports this module
 
-        ua = f"RefSentinel/{__version__} (https://github.com/SunnyKK007/refsentinel"
+        ua = f"RefSentinel/{__version__} (https://github.com/SunnyKK007/citeproof"
         ua += f"; mailto:{self.mailto})" if self.mailto else ")"
         self.client = httpx.AsyncClient(
             timeout=httpx.Timeout(timeout, connect=5.0),

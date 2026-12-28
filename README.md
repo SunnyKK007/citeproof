@@ -1,6 +1,6 @@
 # RefSentinel
 
-[![PyPI](https://img.shields.io/pypi/v/refsentinel)](https://pypi.org/project/refsentinel/) [![CI](https://github.com/SunnyKK007/refsentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/SunnyKK007/refsentinel/actions/workflows/ci.yml) [![Docker](https://github.com/SunnyKK007/refsentinel/actions/workflows/docker.yml/badge.svg)](https://github.com/SunnyKK007/refsentinel/actions/workflows/docker.yml) [![Pipeline](https://github.com/SunnyKK007/refsentinel/actions/workflows/pipeline.yml/badge.svg)](https://github.com/SunnyKK007/refsentinel/actions/workflows/pipeline.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/refsentinel)](https://pypi.org/project/refsentinel/) [![CI](https://github.com/SunnyKK007/citeproof/actions/workflows/ci.yml/badge.svg)](https://github.com/SunnyKK007/citeproof/actions/workflows/ci.yml) [![Docker](https://github.com/SunnyKK007/citeproof/actions/workflows/docker.yml/badge.svg)](https://github.com/SunnyKK007/citeproof/actions/workflows/docker.yml) [![Pipeline](https://github.com/SunnyKK007/citeproof/actions/workflows/pipeline.yml/badge.svg)](https://github.com/SunnyKK007/citeproof/actions/workflows/pipeline.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **Check biomedical citations before a reviewer does.** Paste a reference list or upload a paper, and RefSentinel checks every reference against PubMed, Crossref and Europe PMC. It tells you which papers are real, which have wrong details, which it cannot find anywhere, and which have been retracted, and it shows the evidence for each verdict.
 
@@ -98,7 +98,7 @@ uvicorn refsentinel.api:app
 **Work on the code:**
 
 ```bash
-git clone https://github.com/SunnyKK007/refsentinel && cd refsentinel
+git clone https://github.com/SunnyKK007/citeproof && cd citeproof
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,api]"
 refsentinel examples/refs.txt
@@ -196,7 +196,7 @@ flowchart LR
 - **Silver** streams the XML with `iterparse` (a 60 MB file never sits in memory) into typed Parquet, reading only each record's own identifiers, not those of the papers it cites.
 - **Gold** is three SQL models run in DuckDB ([`pipeline/sql/`](src/refsentinel/pipeline/sql)): the latest version of each record after later files and `DeleteCitation`s, every editorial notice from both sources keyed by the original work, and the current status per identifier, where a reinstatement dated after the last retraction clears it.
 - **Quality gates** run after every layer and stop the run on failure: row counts (a truncated download fails), unique keys, identifier formats and coverage, date parsing, notice types, freshness, and a reconciliation check that no Retraction Watch retraction is lost between silver and gold. The first real run caught journal issues dated 2028 and the year bound was widened on that evidence.
-- **Schedule:** [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) runs daily, writes a run summary, and publishes `retractions.sqlite` to the [`retraction-index` release](https://github.com/SunnyKK007/refsentinel/releases/tag/retraction-index). Silver is kept between runs in the Actions cache (about 2 MB per update file), so PubMed notices accumulate from the first run onward; the PubMed side does not include the annual baseline, which Retraction Watch covers for retractions. A failed gate fails the job and the previous index stays published, because the index file is only written after every gate has passed.
+- **Schedule:** [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) runs daily, writes a run summary, and publishes `retractions.sqlite` to the [`retraction-index` release](https://github.com/SunnyKK007/citeproof/releases/tag/retraction-index). Silver is kept between runs in the Actions cache (about 2 MB per update file), so PubMed notices accumulate from the first run onward; the PubMed side does not include the annual baseline, which Retraction Watch covers for retractions. A failed gate fails the job and the previous index stays published, because the index file is only written after every gate has passed.
 
 ```bash
 pip install -e ".[pipeline]"

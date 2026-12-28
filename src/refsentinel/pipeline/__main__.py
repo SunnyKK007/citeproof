@@ -20,7 +20,7 @@ from pathlib import Path
 from ..retractions import RetractionIndex
 from .lake import Lake
 
-INDEX_URL = "https://github.com/SunnyKK007/refsentinel/releases/download/retraction-index/retractions.sqlite"
+INDEX_URL = "https://github.com/SunnyKK007/citeproof/releases/download/retraction-index/retractions.sqlite"
 CACHE = Path.home() / ".cache/refsentinel/retractions.sqlite"
 
 

@@ -32,7 +32,7 @@ def _client(client: httpx.Client | None) -> httpx.Client:
     if client:
         return client
     mailto = os.getenv("REFSENTINEL_MAILTO", "").strip()
-    ua = "RefSentinel-pipeline/0.1 (https://github.com/SunnyKK007/refsentinel"
+    ua = "RefSentinel-pipeline/0.1 (https://github.com/SunnyKK007/citeproof"
     ua += f"; mailto:{mailto})" if mailto else ")"
     return httpx.Client(
         timeout=httpx.Timeout(120.0, connect=10.0),

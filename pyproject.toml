@@ -36,9 +36,9 @@ claims = ["torch>=2.2", "transformers>=4.44", "huggingface_hub>=0.24", "mcp>=2.3
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "ruff>=0.6", "mypy>=1.11", "fastapi>=0.115", "pypdf>=5", "mcp>=2.3,<3", "duckdb>=1.1", "pyarrow>=17"]
 
 [project.urls]
-Homepage = "https://github.com/SunnyKK007/refsentinel"
-Source = "https://github.com/SunnyKK007/refsentinel"
-Issues = "https://github.com/SunnyKK007/refsentinel/issues"
+Homepage = "https://github.com/SunnyKK007/citeproof"
+Source = "https://github.com/SunnyKK007/citeproof"
+Issues = "https://github.com/SunnyKK007/citeproof/issues"
 
 [project.scripts]
 refsentinel = "refsentinel.cli:main"

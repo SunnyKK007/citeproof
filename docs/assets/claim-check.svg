@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-labelledby="t d">
+  <title id="t">How a claim is checked against the cited paper</title>
+  <desc id="d">A sentence from a draft and its citation go in. CiteProof fetches the cited abstract or open-access full text, picks the most relevant sentences, and a fine-tuned verifier labels the claim SUPPORTS, MISREPRESENTS or UNRELATED. When the verifier is unsure, an LLM gives a second opinion that must quote the paper word for word; if it disagrees, the result is marked needs review.</desc>
+  <style>
+    :root { --bg:#fafaf9; --panel:#ffffff; --ink:#1c1917; --muted:#57534e; --line:#e7e5e4; --bar:#e7e5e4; --hi:#fde68a; --accent:#1d4ed8; --accent-bg:#eff6ff;
+            --ok:#15803d; --ok-bg:#f0fdf4; --warn:#a16207; --warn-bg:#fefce8; --bad:#b91c1c; --bad-bg:#fef2f2; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#0c0a09; --panel:#1c1917; --ink:#f5f5f4; --muted:#a8a29e; --line:#3a3532; --bar:#3a3532; --hi:#a16207; --accent:#60a5fa; --accent-bg:#0f1e3a;
+              --ok:#4ade80; --ok-bg:#052e16; --warn:#facc15; --warn-bg:#2a2205; --bad:#f87171; --bad-bg:#2a0a0a; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+    .bg { fill: var(--bg); stroke: var(--line); }
+    .card { fill: var(--panel); stroke: var(--line); }
+    .h { font-size: 12px; font-weight: 700; letter-spacing: .05em; fill: var(--muted); }
+    .t { font-size: 13px; } .s { font-size: 11px; fill: var(--muted); }
+    .bar { fill: var(--bar); }
+    .pick { fill: var(--hi); opacity: 0; animation: pick 6s ease-in-out infinite both; }
+    @keyframes pick { 0%, 15% { opacity: 0; } 25%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
+    .wire { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 5 7; opacity: .6; animation: flow 1.2s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -24; } }
+    .model { fill: var(--accent-bg); stroke: var(--accent); }
+    .mt { font-size: 13px; font-weight: 700; fill: var(--accent); }
+    .lab { opacity: .35; animation: lab 6s ease-in-out infinite both; }
+    @keyframes lab { 0%, 30% { opacity: .35; } 38%, 52% { opacity: 1; } 60%, 100% { opacity: .35; } }
+    .sup rect { fill: var(--ok-bg); stroke: var(--ok); } .sup text { fill: var(--ok); }
+    .mis rect { fill: var(--bad-bg); stroke: var(--bad); } .mis text { fill: var(--bad); }
+    .unr rect { fill: var(--warn-bg); stroke: var(--warn); } .unr text { fill: var(--warn); }
+    .lt { font-size: 12px; font-weight: 700; }
+    @media (prefers-reduced-motion: reduce) { .pick, .wire, .lab { animation: none; opacity: 1; } }
+  </style>
+  <rect class="bg" x="0.5" y="0.5" width="959" height="299" rx="16"/>
+
+  <!-- claim -->
+  <text class="h" x="28" y="34">1  CLAIM IN YOUR DRAFT</text>
+  <rect class="card" x="24" y="50" width="230" height="150" rx="10"/>
+  <text class="t" x="40" y="80">"Metformin reduced the</text>
+  <text class="t" x="40" y="100">incidence of type 2 diabetes</text>
+  <text class="t" x="40" y="120">by 31% compared with</text>
+  <text class="t" x="40" y="140">placebo."</text>
+  <text class="s" x="40" y="176">cites Knowler et al., NEJM 2002</text>
+
+  <path class="wire" d="M254 125 L 300 125"/>
+
+  <!-- evidence -->
+  <text class="h" x="304" y="34">2  CITED PAPER, BEST SENTENCES</text>
+  <rect class="card" x="300" y="50" width="250" height="210" rx="10"/>
+  <rect class="bar" x="316" y="70" width="210" height="10" rx="5"/>
+  <rect class="bar" x="316" y="92" width="190" height="10" rx="5"/>
+  <rect class="bar" x="316" y="114" width="218" height="10" rx="5"/><rect class="pick" x="316" y="114" width="218" height="10" rx="5"/>
+  <rect class="bar" x="316" y="136" width="170" height="10" rx="5"/>
+  <rect class="bar" x="316" y="158" width="205" height="10" rx="5"/><rect class="pick" x="316" y="158" width="205" height="10" rx="5" style="animation-delay:.4s"/>
+  <rect class="bar" x="316" y="180" width="196" height="10" rx="5"/>
+  <rect class="bar" x="316" y="202" width="150" height="10" rx="5"/><rect class="pick" x="316" y="202" width="150" height="10" rx="5" style="animation-delay:.8s"/>
+  <text class="s" x="316" y="244">Abstract, or open-access full text</text>
+
+  <path class="wire" d="M550 155 L 596 155"/>
+
+  <!-- verifier -->
+  <text class="h" x="600" y="34">3  VERIFIER</text>
+  <rect class="model" x="596" y="50" width="340" height="56" rx="10"/>
+  <text class="mt" x="766" y="74" text-anchor="middle">Fine-tuned BioLinkBERT</text>
+  <text class="s" x="766" y="93" text-anchor="middle">reads the picked sentences, gives one of three labels</text>
+  <g class="lab sup"><rect x="596" y="122" width="106" height="36" rx="18"/><text class="lt" x="649" y="145" text-anchor="middle">SUPPORTS</text></g>
+  <g class="lab mis" style="animation-delay:1.2s"><rect x="713" y="122" width="118" height="36" rx="18"/><text class="lt" x="772" y="145" text-anchor="middle">MISREPRESENTS</text></g>
+  <g class="lab unr" style="animation-delay:2.4s"><rect x="842" y="122" width="94" height="36" rx="18"/><text class="lt" x="889" y="145" text-anchor="middle">UNRELATED</text></g>
+  <rect class="card" x="596" y="174" width="340" height="86" rx="10"/>
+  <text class="t" x="612" y="198">Unsure? An LLM gives a second opinion.</text>
+  <text class="s" x="612" y="218">It must quote the paper word for word and is screened</text>
+  <text class="s" x="612" y="234">for prompt injection. If it disagrees, the verifier's label</text>
+  <text class="s" x="612" y="250">stays and the result is marked needs_review.</text>
+
+  <text class="s" x="28" y="284">Illustration of the steps, not a recorded model output.</text>
+</svg>

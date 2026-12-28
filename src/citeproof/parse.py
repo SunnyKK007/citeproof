@@ -138,7 +138,8 @@ _FIELD_LABELS = (
     r"doi|pmid|pmcid|link|url|citation"
 )
 FIELD_LINE_RE = re.compile(
-    rf"^\s*(?:[-*•–—·▪◦‣]\s+|\d{{1,3}}[.)]\s+)?(?:\*\*|__)?({_FIELD_LABELS})\s*(?:\*\*|__)?\s*:"
+    rf"^\s*(?:[-*•–—·▪◦‣]\s+|\d{{1,3}}[.)]\s+)?(?:\*\*|__)?({_FIELD_LABELS})"
+    rf"(?:\s*[/&(]\s*(?:{_FIELD_LABELS})\)?)?\s*(?:\*\*|__)?\s*:"
     rf"\s*(?:\*\*|__)?",
     re.IGNORECASE,
 )
@@ -263,8 +264,41 @@ def split_references(text: str) -> list[str]:
         current.append(LIST_MARKER_RE.sub("", ln))
     if current:
         blocks.append(current)
-    refs = (re.sub(r"\s+", " ", _join_lines(b)).strip() for b in blocks)
+    refs: list[str] = []
+    for r in (re.sub(r"\s+", " ", _join_lines(b)).strip() for b in blocks):
+        kinds = _id_tail_kinds(r)
+        if kinds and refs and not kinds & _id_kinds(refs[-1]):
+            refs[-1] = f"{refs[-1]}; {r}"  # "- **PMID:** 123" under the reference it belongs to
+        else:
+            refs.append(r)
     return [r for r in refs if len(r) >= 15 or PMID_RE.search(r) or DOI_RE.search(r)]
+
+
+def _id_kinds(text: str) -> set[str]:
+    plain = text.replace("*", "").replace("_", " ")
+    found = {"doi"} if DOI_RE.search(plain) else set()
+    if PMID_RE.search(plain):
+        found.add("pmid")
+    if PMCID_RE.search(plain):
+        found.add("pmcid")
+    return found
+
+
+_TAIL_LABEL_RE = re.compile(
+    r"\b(?:doi|pmid|pmcid|pubmed|pages?|year|volume|issue|link|url|https?|org|dx|www|ncbi|nlm|nih|gov)\b",
+    re.IGNORECASE,
+)
+
+
+def _id_tail_kinds(text: str) -> set[str]:
+    """Identifier kinds in a block that holds nothing but identifiers and page/year fields."""
+    kinds = _id_kinds(text)
+    if not kinds:
+        return kinds
+    plain = text.replace("*", "").replace("_", " ")
+    rest = PMCID_RE.sub(" ", PMID_RE.sub(" ", DOI_RE.sub(" ", plain)))
+    rest = _TAIL_LABEL_RE.sub(" ", rest)
+    return kinds if len(re.findall(r"[^\W\d_]", rest)) <= 2 else set()
 
 
 def _first_author(raw: str) -> str | None:

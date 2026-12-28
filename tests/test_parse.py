@@ -179,3 +179,30 @@ def test_identifier_only_lines_are_kept() -> None:
     for text in ("PMID: 33301246\nPMID: 32109013", "1. PMID 33301246\n2. PMID 32109013"):
         refs = split_references(text)
         assert [parse_reference(r).pmid for r in refs] == ["33301246", "32109013"]
+
+
+def test_identifier_lines_stay_with_their_reference():
+    fields = (
+        "- **Authors:** J. A. Rossouw, M. Anderson, et al.\n"
+        "- **Title:** *Risks and benefits of estrogen plus progestin*\n"
+        "- **Journal:** New England Journal of Medicine\n"
+        "- **Year:** 2002\n"
+        "- **Volume/Issue:** 347(3): 173-186\n"
+        "- **DOI:** 10.1056/NEJMoa022471\n"
+        "- **PMID:** 12409986\n"
+    )
+    [ref] = split_references(fields)
+    assert "NEJMoa022471" in ref and "12409986" in ref and "Rossouw" in ref
+
+    trailing = (
+        "Manson, H. M., Colditz, J. A. (1995). *Postmenopausal hormone therapy*. "
+        "**JAMA**, 274(2), 115-120. https://doi.org/10.1001/jama.1995.03530120025033\n\n"
+        "- **PMID:** 7778965\n"
+    )
+    [ref] = split_references(trailing)
+    assert parse_reference(ref).pmid == "7778965"
+
+
+def test_a_second_pmid_is_not_merged_into_a_reference_that_has_one():
+    text = "1. Smith J. A trial of aspirin. N Engl J Med. 2001. PMID: 111111\n2. PMID: 222222\n"
+    assert len(split_references(text)) == 2

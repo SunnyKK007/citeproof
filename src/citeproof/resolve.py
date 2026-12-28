@@ -404,6 +404,14 @@ def _merge(best: PaperRecord, twins: list[PaperRecord]) -> PaperRecord:
     )
 
 
+def _doi_owner_fits(ref: ParsedReference, rec: PaperRecord) -> bool:
+    """The paper behind the cited DOI is named word for word in the reference text, even though
+    the parsed title was spoiled by surrounding prose. Author and year alone are not enough:
+    a fabricated title wrapped around a real DOI often keeps them."""
+    title = _norm(rec.title).replace(" ", "")  # spaces dropped: "Covid‑19" with odd hyphens
+    return len(title) >= 20 and title in _norm(ref.raw).replace(" ", "")
+
+
 def _failure_note(failed: list[str]) -> str:
     return f" Could not reach {', '.join(failed)}, so this check is incomplete." if failed else ""
 
@@ -487,7 +495,18 @@ def judge(
         None,
     )
 
-    if best_score < MATCH_FLOOR or weak_title:
+    doi_owner = next((c for c in candidates if ref.doi and c.doi == ref.doi), None)
+    weak = best_score < MATCH_FLOOR or parts.get("title", 0.0) < STRONG_TITLE
+    if weak and doi_owner and _doi_owner_fits(ref, doi_owner):
+        # Prose around the citation spoiled the parsed title, but the paper behind the cited
+        # DOI fits the rest of it: judge the reference against that paper, ignoring the title.
+        ref = ref.model_copy(update={"title": None})
+        twins = [c for c in candidates if same_work(doi_owner, c)]
+        best = _merge(doi_owner, twins)
+        years = {t.year for t in twins if t.year}
+        best_score, parts = score(ref, best)
+        id_hit, has_title = True, False
+    elif best_score < MATCH_FLOOR or weak_title:
         if notice_hit:
             flags.append("retraction_notice_only")
             return result(
@@ -500,10 +519,9 @@ def judge(
             "No record in PubMed, Crossref or Europe PMC matches this reference "
             f"(closest match scored {best_score:.2f}). It may be fabricated or badly garbled."
         )
-        hijacked = next((c for c in candidates if ref.doi and c.doi == ref.doi), None)
-        if hijacked:
+        if doi_owner:
             flags.append("identifier_mismatch")
-            why += f" The cited DOI belongs to a different paper: {hijacked.title}."
+            why += f" The cited DOI belongs to a different paper: {doi_owner.title}."
         return absent(max(1 - best_score, 1 - parts.get("title", best_score)), why)
 
     d = diffs(ref, best, years) + _id_mismatch(ref, best, twins, candidates)

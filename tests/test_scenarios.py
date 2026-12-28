@@ -418,3 +418,17 @@ def test_correction_is_explained() -> None:
 def test_only_asked_sources_are_reported() -> None:
     res = judge(parse_reference(CORRECT), [AF], checked=["crossref", "pubmed"])
     assert res.sources_checked == ["crossref", "pubmed"]
+
+
+def test_prose_wrapped_reference_is_judged_by_its_doi() -> None:
+    # A chatbot wrote a paragraph before the citation, so the parsed title is prose; the DOI's
+    # own paper is named in the text, and only the PMID is wrong.
+    raw = (
+        "**AlphaFold2** predicted structures with atomic accuracy in CASP14 (p < 0.001). "
+        "No benefit for disordered regions. AlphaFold Team. *Highly accurate protein "
+        "structure prediction with AlphaFold.* **Nature**. 2021;596:583-589. "
+        "DOI: 10.1038/s41586-021-03819-2. PMID: 12345678"
+    )
+    res = judge(parse_reference(raw), [AF.model_copy(update={"pmid": "34265844"})])
+    assert res.verdict == Verdict.WRONG_METADATA
+    assert "identifier_mismatch" in res.flags

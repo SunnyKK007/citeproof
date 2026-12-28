@@ -47,10 +47,11 @@ function link(text, url) {
 }
 
 async function postJSON(path, body) {
+  const file = body instanceof Blob;  // an uploaded file goes as the raw body
   const resp = await fetch(path, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    headers: { "content-type": file ? "application/octet-stream" : "application/json" },
+    body: file ? body : JSON.stringify(body),
   });
   let data = null;
   try { data = await resp.json(); } catch { /* non-JSON error page */ }
@@ -127,6 +128,24 @@ function summary(results) {
 }
 
 $("refs-example").addEventListener("click", () => { $("refs-text").value = EXAMPLE; });
+
+$("refs-file").addEventListener("change", async (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const status = $("refs-status");
+  if (file.size > 10 * 1024 * 1024) { status.textContent = "That file is over 10 MB."; return; }
+  status.textContent = `Reading ${file.name}...`;
+  try {
+    const r = await postJSON("/v1/extract", file);
+    $("refs-text").value = r.text;
+    status.textContent = `Found ${r.references} references in ${file.name}. Review them, then press Check references.`
+      + (r.references > 100 ? " Only the first 100 are checked." : "");
+  } catch (e) {
+    status.textContent = `Could not read ${file.name}: ${e.message}`;
+  } finally {
+    ev.target.value = "";  // choosing the same file again fires change
+  }
+});
 
 $("refs-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();

@@ -134,11 +134,12 @@ Claude Desktop (`claude_desktop_config.json`):
 
 ## Web app, Docker and deployment
 
-`uvicorn citeproof.api:app` also serves a web page at `/`. It has two tabs: **Reference list** (paste references, get a verdict and field differences for each) and **Claim support** (a claim plus a reference or PMID, checked against the abstract or open-access full text). The page is plain HTML and JavaScript, writes all upstream text with `textContent`, and is served with a strict Content-Security-Policy.
+`uvicorn citeproof.api:app` also serves a web page at `/`. It has two tabs: **Reference list** (paste references, or upload a paper as PDF, Word .docx or text and its reference section is pulled out for you, then get a verdict and field differences for each) and **Claim support** (a claim plus a reference or PMID, checked against the abstract or open-access full text). The page is plain HTML and JavaScript, writes all upstream text with `textContent`, and is served with a strict Content-Security-Policy.
 
 | Endpoint | Purpose |
 |---|---|
 | `POST /v1/check` | Check a reference list |
+| `POST /v1/extract` | Send a PDF, .docx or text file as the raw body (up to 10 MB); returns its reference list, numbered |
 | `POST /v1/claim` | Check one claim against its cited paper (503 if no verifier is installed) |
 | `GET /v1/status` | Version, retraction index date, whether the verifier and LLM reviewer are on |
 | `GET /v1/metrics` | Request counts, latency p50 and p95, verdict counts, upstream failures |

@@ -29,11 +29,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-api = ["fastapi>=0.115", "uvicorn>=0.30"]
+api = ["fastapi>=0.115", "uvicorn>=0.30", "pypdf>=5"]  # pypdf: paper upload
 mcp = ["mcp>=2.3,<3"]
 pipeline = ["duckdb>=1.1", "pyarrow>=17"]
 claims = ["torch>=2.2", "transformers>=4.44", "huggingface_hub>=0.24"]  # claim verifier
-dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "ruff>=0.6", "mypy>=1.11", "fastapi>=0.115", "mcp>=2.3,<3", "duckdb>=1.1", "pyarrow>=17"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "ruff>=0.6", "mypy>=1.11", "fastapi>=0.115", "pypdf>=5", "mcp>=2.3,<3", "duckdb>=1.1", "pyarrow>=17"]
 
 [project.urls]
 Homepage = "https://github.com/SunnyKK007/citeproof"

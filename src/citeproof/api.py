@@ -24,6 +24,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .extract import UnsupportedFile, file_text, references_section
 from .http import HttpClient
 from .metrics import METRICS
 from .models import CitationResult
@@ -34,6 +35,7 @@ log = logging.getLogger("citeproof.api")
 
 MAX_REFERENCES = 100
 MAX_BODY_BYTES = 256 * 1024
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # /v1/extract takes a whole paper
 REQUEST_DEADLINE = 180.0  # seconds
 GLOBAL_IN_FLIGHT = 16  # references being checked at once, across all requests
 CLAIMS_IN_FLIGHT = 2  # claim checks run the model on CPU and may call the paid LLM reviewer
@@ -87,7 +89,12 @@ async def limit_body(
     if request.method == "POST" and not (length and length.isdigit()):
         # a chunked body has no length to check, so it could be any size
         response: Response = JSONResponse({"detail": "Content-Length required."}, status_code=411)
-    elif length and length.isdigit() and int(length) > MAX_BODY_BYTES:
+    elif (
+        length
+        and length.isdigit()
+        and int(length)
+        > (MAX_UPLOAD_BYTES if request.url.path == "/v1/extract" else MAX_BODY_BYTES)
+    ):
         response = JSONResponse({"detail": "Request body too large."}, status_code=413)
     else:
         response = await call_next(request)
@@ -151,6 +158,24 @@ async def check(req: CheckRequest) -> list[CitationResult]:
         raise HTTPException(504, "Checking took too long; try fewer references.") from None
     METRICS.references(results)
     return results
+
+
+@app.post("/v1/extract")
+async def extract(request: Request) -> dict[str, Any]:
+    """Find the reference list in an uploaded paper (the raw file is the request body)."""
+    data = await request.body()
+    try:
+        # shortcut: a timed-out parse keeps its worker thread until it ends; the page cap bounds it
+        async with asyncio.timeout(60):
+            text = await asyncio.to_thread(file_text, data)
+    except UnsupportedFile as e:
+        raise HTTPException(415, str(e)) from None
+    except TimeoutError:
+        raise HTTPException(504, "Reading this file took too long.") from None
+    refs = [" ".join(r.split()) for r in split_references(references_section(text))]
+    if not refs:
+        raise HTTPException(422, "No reference list found in this file.")
+    return {"references": len(refs), "text": "\n".join(f"{i}. {r}" for i, r in enumerate(refs, 1))}
 
 
 class ClaimRequest(BaseModel):

@@ -398,11 +398,12 @@ function jump(j) { dir = Math.sign(j - i); i = j; render(); }
 function go(d) { jump(Math.max(0, Math.min(rows.length - 1, i + d))); }
 function nextOpen() { const k = rows.findIndex((r, n) => n > i && !done(r)); const j = k >= 0 ? k : rows.findIndex(r => !done(r)); if (j >= 0) jump(j); }
 
+let outName = "sample-labelled.csv";
 async function load(f) {
   if (!f) return;
   const data = parseCSV(await f.text());
   if (!data.length || !("reference" in data[0]) || !("sample_id" in data[0])) { toast("This file is not a sample.csv produced by 'chatbots sample'.", "var(--c-not_found)"); return; }
-  rows = data;
+  rows = data; outName = f.name.replace(/\.csv$/i, "") + "-labelled.csv";
   store = "refsentinel-annot:" + f.name + ":" + rows.length + ":" + rows[0].sample_id;
   const old = JSON.parse(localStorage.getItem(store) || "[]");
   const byId = Object.fromEntries(old.map(o => [o[0], o]));
@@ -416,9 +417,9 @@ async function load(f) {
 }
 function exportCSV() {
   const csv = [COLS.join(","), ...rows.map(r => COLS.map(c => esc(r[c])).join(","))].join("\n") + "\n";
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "sample-labelled.csv" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: outName });
   a.click();
-  toast("Exported sample-labelled.csv", "var(--acc)");
+  toast("Exported " + outName, "var(--acc)");
 }
 $("file").onchange = e => load(e.target.files[0]);
 $("file2").onchange = e => load(e.target.files[0]);

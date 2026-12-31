@@ -124,6 +124,7 @@ _STATIC = {
     "app.css": "text/css",
     "outfit-600.woff2": "font/woff2",
     "outfit-700.woff2": "font/woff2",
+    "outfit-800.woff2": "font/woff2",
     "source-sans-3.woff2": "font/woff2",
 }
 

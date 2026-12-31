@@ -255,9 +255,43 @@ $("claim-form").addEventListener("submit", async (ev) => {
     parts.push(s.retraction_index ? `retraction index built ${s.retraction_index.built_at.slice(0, 10)}` : "no offline retraction index");
     parts.push(s.claim_verifier ? "claim verifier loaded on demand" : "claim verifier not installed on this server");
     parts.push(s.llm_review ? "LLM second opinion on" : "LLM second opinion off");
-    line.textContent = parts.join(", ") + ".";
+    line.textContent = `Online, version ${s.version}`;
+    line.parentElement.title = parts.join(", ") + ".";
     if (!s.claim_verifier) $("tab-claim").title = "The claim verifier is not installed on this server.";
   } catch {
-    line.textContent = "Service status unavailable.";
+    line.textContent = "Service status unavailable";
+    line.parentElement.classList.add("down");
   }
 })();
+
+// ---------------------------------------------------------------- scroll reveal and counters
+
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function countUp(node) {
+  const target = parseFloat(node.dataset.count);
+  const decimals = (node.dataset.count.split(".")[1] || "").length;
+  if (reduceMotion) return;
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min((now - start) / 1200, 1);
+    node.textContent = (target * (1 - Math.pow(1 - t, 3))).toFixed(decimals);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+const revealed = document.querySelectorAll(".reveal");
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add("in");
+      e.target.querySelectorAll("[data-count]").forEach(countUp);
+      io.unobserve(e.target);
+    }
+  }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+  revealed.forEach((n) => io.observe(n));
+} else {
+  revealed.forEach((n) => n.classList.add("in"));
+}

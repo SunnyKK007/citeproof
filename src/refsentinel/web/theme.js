@@ -2,6 +2,7 @@
 // Loaded in <head> so the saved theme applies before first paint (inline scripts are blocked by the CSP).
 (() => {
   const root = document.documentElement;
+  root.classList.add("js");  // lets the CSS hide scroll-reveal content only when the script can show it
   let saved = null;
   try { saved = localStorage.getItem("theme"); } catch { /* storage blocked */ }
   root.dataset.theme = saved === "dark" ? "dark" : "light";

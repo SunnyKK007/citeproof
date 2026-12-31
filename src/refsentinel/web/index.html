@@ -3,118 +3,258 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RefSentinel: check biomedical references</title>
-<meta name="description" content="Check a biomedical reference list against PubMed, Crossref and Europe PMC: does each paper exist, do the details match, and has it been retracted.">
-<link rel="preload" href="/static/outfit-700.woff2" as="font" type="font/woff2" crossorigin>
+<title>RefSentinel: catch fake and broken references in biomedical writing</title>
+<meta name="description" content="RefSentinel checks every reference in a biomedical paper against PubMed, Crossref and Europe PMC, and flags invented papers, wrong details and retracted studies.">
+<link rel="preload" href="/static/outfit-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/theme.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to the checker</a>
+<a class="skip" href="#checker">Skip to the checker</a>
+<div class="orbs" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span></div>
 
-<header class="bar">
-  <div class="wrap bar-inner">
+<header class="nav-shell">
+  <nav class="nav" aria-label="Main">
     <a class="brand" href="/" aria-label="RefSentinel home">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="10" class="mark-bg"/>
-        <path d="M9 11h10M9 16h8M9 21h6" class="mark-lines"/>
-        <path d="M18.5 20.5l2.5 2.5 4.5-5" class="mark-check"/>
-      </svg>
-      <span>RefSentinel</span>
+      <span class="logo" aria-hidden="true">
+        <span class="logo-orb logo-orb-a"></span><span class="logo-orb logo-orb-b"></span>
+        <svg viewBox="0 0 24 24"><path d="M7 4h7l4 4v12H7z"/><path d="M14 4v4h4"/><path d="M9.5 14l2 2 3.5-4"/></svg>
+      </span>
+      <span class="brand-text">Ref<span>Sentinel</span></span>
     </a>
-    <nav class="bar-links" aria-label="Project">
-      <a href="https://github.com/SunnyKK007/citeproof">Source</a>
-      <a href="https://pypi.org/project/refsentinel/">PyPI</a>
+    <div class="nav-links">
+      <a href="#catches">What it catches</a>
+      <a href="#how">How it works</a>
+      <a href="#results-guide">Verdicts</a>
+      <a href="https://github.com/SunnyKK007/citeproof">GitHub</a>
+    </div>
+    <div class="nav-end">
       <button type="button" id="theme-toggle" class="icon-btn" aria-pressed="false" aria-label="Switch to dark theme">
         <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
         <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
       </button>
-    </nav>
-  </div>
+      <a class="btn primary small" href="#checker">Check references</a>
+    </div>
+  </nav>
 </header>
 
-<main id="main" class="wrap">
-  <section class="intro">
-    <h1>Check every reference before you submit.</h1>
-    <p class="lede">Paste a reference list or upload a paper. RefSentinel looks up each reference in PubMed, Crossref and Europe PMC, and tells you whether it exists, whether its details match the record, and whether it has been retracted.</p>
-  </section>
-
-  <div class="panel">
-    <div class="segmented" role="tablist" aria-label="What to check">
-      <button role="tab" id="tab-refs" aria-selected="true" aria-controls="panel-refs">Reference list</button>
-      <button role="tab" id="tab-claim" aria-selected="false" aria-controls="panel-claim" tabindex="-1">Claim support</button>
+<main>
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <p class="badge enter" style="--d:0">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+        Free and open source for biomedical writing
+      </p>
+      <h1 class="enter" style="--d:1">Catch fake and broken references before a reviewer does.</h1>
+      <p class="lede enter" style="--d:2">Chat assistants invent citations, and real ones get the year, journal or DOI wrong. RefSentinel looks up every reference in PubMed, Crossref and Europe PMC, checks it against the retraction record, and shows exactly what does not match.</p>
+      <div class="hero-actions enter" style="--d:3">
+        <a class="btn primary" href="#checker">Check my references</a>
+        <a class="btn secondary" href="https://pypi.org/project/refsentinel/">Install with pip</a>
+      </div>
+      <p class="live enter" style="--d:4"><span class="dot"></span><span id="service-status">Checking service status...</span></p>
     </div>
 
-    <section id="panel-refs" role="tabpanel" aria-labelledby="tab-refs">
-      <form id="refs-form">
-        <label for="refs-text" class="field-label">References</label>
-        <p class="hint" id="refs-hint">Up to 100 references in any common style, including text copied from a chat assistant.</p>
-        <textarea id="refs-text" rows="9" spellcheck="false" aria-describedby="refs-hint" placeholder="1. Knowler WC, Barrett-Connor E, Fowler SE, et al. Reduction in the incidence of type 2 diabetes with lifestyle intervention or metformin. N Engl J Med. 2002;346(6):393-403."></textarea>
-        <div class="actions">
-          <button type="submit" class="btn primary" id="refs-go">Check references</button>
-          <label class="btn secondary upload">Upload a paper
-            <input type="file" id="refs-file" aria-describedby="upload-hint" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
-          </label>
-          <button type="button" class="btn ghost" id="refs-example">Load an example</button>
-        </div>
-        <p class="hint" id="upload-hint">Uploads: PDF, Word (.docx) or plain text, up to 10 MB. The reference section is pulled out for you to review before checking.</p>
-        <p class="status" id="refs-status" role="status" aria-live="polite"></p>
-      </form>
-    </section>
+    <div class="demo enter" style="--d:2" role="img" aria-label="Example: four references checked. One verified, one with the wrong year and page, one not found, one retracted.">
+      <div class="demo-bar"><span></span><span></span><span></span><p>references.txt</p></div>
+      <ol class="demo-list">
+        <li style="--i:0">
+          <div><strong>Knowler WC, et al.</strong> Reduction in the incidence of type 2 diabetes with lifestyle intervention or metformin. <em>N Engl J Med.</em> 2002.</div>
+          <span class="demo-state"><span class="spin"></span><span class="pill v-verified">Verified</span></span>
+        </li>
+        <li style="--i:1">
+          <div><strong>Jumper J, et al.</strong> Highly accurate protein structure prediction with AlphaFold. <em>Nature.</em> <mark>2020</mark>;596:<mark>600</mark>.</div>
+          <span class="demo-state"><span class="spin"></span><span class="pill v-wrong_metadata">Wrong details</span></span>
+          <p class="demo-note">Record says 2021, first page 583</p>
+        </li>
+        <li style="--i:2">
+          <div><strong>Sharma P, Gupta R.</strong> Quantum lncRNA oscillators regulate zebrafish circadian insulin release. <em>Cell Metab.</em> 2023.</div>
+          <span class="demo-state"><span class="spin"></span><span class="pill v-not_found">Not found</span></span>
+          <p class="demo-note">No record in any of the three databases</p>
+        </li>
+        <li style="--i:3">
+          <div><strong>Wakefield AJ, et al.</strong> Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children. <em>Lancet.</em> 1998.</div>
+          <span class="demo-state"><span class="spin"></span><span class="pill v-retracted">Retracted</span></span>
+        </li>
+      </ol>
+      <div class="demo-foot">
+        <svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="ring-fill" cx="22" cy="22" r="18"/></svg>
+        <p><strong>3 of 4 need attention.</strong> Each flag links to the matching PubMed or DOI record.</p>
+      </div>
+    </div>
+  </section>
 
-    <section id="panel-claim" role="tabpanel" aria-labelledby="tab-claim" hidden>
-      <form id="claim-form">
-        <p class="hint">Check whether a cited paper supports the sentence that cites it. The verifier reads the abstract, or the open-access full text when it is available.</p>
-        <label for="claim-text" class="field-label">Citing sentence</label>
-        <textarea id="claim-text" rows="3" placeholder="Metformin reduced the incidence of type 2 diabetes by 31% compared with placebo."></textarea>
-        <div class="grid2">
-          <div>
-            <label for="claim-ref" class="field-label">Cited paper</label>
-            <input id="claim-ref" type="text" placeholder="PMID or full reference">
+  <section class="sources wrap reveal" aria-label="Data sources">
+    <p>Checks every reference against</p>
+    <ul>
+      <li>PubMed</li><li>Crossref</li><li>Europe PMC</li><li>Retraction Watch</li>
+    </ul>
+  </section>
+
+  <section class="numbers wrap" aria-labelledby="numbers-title">
+    <h2 id="numbers-title" class="visually-hidden">Measured results</h2>
+    <div class="stat reveal">
+      <p class="stat-num"><span data-count="98.9">98.9</span>%</p>
+      <p>of flawed references flagged in a 763-reference test set with planted errors</p>
+    </div>
+    <div class="stat reveal">
+      <p class="stat-num"><span data-count="100">100</span>%</p>
+      <p>of the 100 retracted papers in that set marked as retracted</p>
+    </div>
+    <div class="stat reveal">
+      <p class="stat-num"><span data-count="6.3">6.3</span>%</p>
+      <p>of correct references given a warning, so false alarms stay rare</p>
+    </div>
+    <div class="stat reveal">
+      <p class="stat-num"><span data-count="81">81</span>%</p>
+      <p>of gpt-oss-120b answers to medical questions cited a paper RefSentinel could not find</p>
+    </div>
+    <p class="numbers-note reveal">Method, confidence intervals and data are in the <a href="https://github.com/SunnyKK007/citeproof#results">evaluation</a>. Benchmark labelling is AI-assisted; manual review is in progress.</p>
+  </section>
+
+  <section id="catches" class="catches wrap" aria-labelledby="catches-title">
+    <div class="section-head reveal">
+      <h2 id="catches-title">What it catches</h2>
+      <p>The four problems that slip past a quick read of a reference list.</p>
+    </div>
+    <div class="catch-grid">
+      <article class="feature reveal">
+        <span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M8.5 11h5"/></svg></span>
+        <h3>Invented papers</h3>
+        <p>A plausible title and authors that match no record in PubMed, Crossref or Europe PMC. Typical of text written by chat assistants.</p>
+      </article>
+      <article class="feature reveal">
+        <span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/><path d="M17 15l4 4M21 15l-4 4"/></svg></span>
+        <h3>Wrong details</h3>
+        <p>The paper is real, but the year, journal, volume, first page or author order is off. RefSentinel shows the cited and the recorded value side by side.</p>
+      </article>
+      <article class="feature reveal">
+        <span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
+        <h3>DOIs that point elsewhere</h3>
+        <p>A DOI or PMID that belongs to a different paper, or a citation stitched together from two papers. Each identifier is checked against the cited title.</p>
+      </article>
+      <article class="feature reveal">
+        <span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></span>
+        <h3>Retracted studies</h3>
+        <p>Papers withdrawn for error or misconduct, matched through the Retraction Watch database and PubMed retraction notices.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="checker" class="checker wrap" aria-labelledby="checker-title">
+    <div class="section-head reveal">
+      <h2 id="checker-title">Check your references</h2>
+      <p>Paste up to 100 references in any common style, or upload the paper and review the extracted list first.</p>
+    </div>
+
+    <div class="panel reveal">
+      <div class="segmented" role="tablist" aria-label="What to check">
+        <button role="tab" id="tab-refs" aria-selected="true" aria-controls="panel-refs">Reference list</button>
+        <button role="tab" id="tab-claim" aria-selected="false" aria-controls="panel-claim" tabindex="-1">Claim support</button>
+      </div>
+
+      <section id="panel-refs" role="tabpanel" aria-labelledby="tab-refs">
+        <form id="refs-form">
+          <label for="refs-text" class="field-label">References</label>
+          <p class="hint" id="refs-hint">APA, Vancouver, Nature or text copied from a chat assistant, one reference per line or numbered.</p>
+          <textarea id="refs-text" rows="9" spellcheck="false" aria-describedby="refs-hint" placeholder="1. Knowler WC, Barrett-Connor E, Fowler SE, et al. Reduction in the incidence of type 2 diabetes with lifestyle intervention or metformin. N Engl J Med. 2002;346(6):393-403."></textarea>
+          <div class="actions">
+            <button type="submit" class="btn primary" id="refs-go">Check references</button>
+            <label class="btn secondary upload">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+              Upload a paper
+              <input type="file" id="refs-file" aria-describedby="upload-hint" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+            </label>
+            <button type="button" class="btn ghost" id="refs-example">Load an example</button>
           </div>
-          <div>
-            <label for="claim-source" class="field-label">Read</label>
-            <select id="claim-source">
-              <option value="abstract">Abstract</option>
-              <option value="full_text">Open-access full text when available</option>
-            </select>
+          <p class="hint" id="upload-hint">PDF, Word (.docx) or plain text, up to 10 MB. RefSentinel finds the reference section and puts it in the box above.</p>
+          <p class="status" id="refs-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section id="panel-claim" role="tabpanel" aria-labelledby="tab-claim" hidden>
+        <form id="claim-form">
+          <p class="hint">Check whether a cited paper supports the sentence that cites it. A trained verifier reads the abstract, or the open-access full text when it is available, and returns the sentences it based its answer on.</p>
+          <label for="claim-text" class="field-label">Citing sentence</label>
+          <textarea id="claim-text" rows="3" placeholder="Metformin reduced the incidence of type 2 diabetes by 31% compared with placebo."></textarea>
+          <div class="grid2">
+            <div>
+              <label for="claim-ref" class="field-label">Cited paper</label>
+              <input id="claim-ref" type="text" placeholder="PMID or full reference">
+            </div>
+            <div>
+              <label for="claim-source" class="field-label">Read</label>
+              <select id="claim-source">
+                <option value="abstract">Abstract</option>
+                <option value="full_text">Open-access full text when available</option>
+              </select>
+            </div>
           </div>
-        </div>
-        <div class="actions">
-          <button type="submit" class="btn primary" id="claim-go">Check claim</button>
-        </div>
-        <p class="status" id="claim-status" role="status" aria-live="polite"></p>
-      </form>
-    </section>
-  </div>
+          <div class="actions">
+            <button type="submit" class="btn primary" id="claim-go">Check claim</button>
+          </div>
+          <p class="status" id="claim-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </div>
 
-  <div id="refs-results">
-    <div id="refs-summary" class="summary" hidden></div>
-    <div id="refs-out" class="results"></div>
-  </div>
-  <div id="claim-results" hidden>
-    <div id="claim-out" class="results"></div>
-  </div>
+    <div id="refs-results">
+      <div id="refs-summary" class="summary" hidden></div>
+      <div id="refs-out" class="results"></div>
+    </div>
+    <div id="claim-results" hidden>
+      <div id="claim-out" class="results"></div>
+    </div>
+  </section>
 
-  <section class="guide" aria-labelledby="guide-title">
-    <h2 id="guide-title">What the results mean</h2>
-    <dl>
+  <section id="how" class="how wrap" aria-labelledby="how-title">
+    <div class="section-head reveal">
+      <h2 id="how-title">How it works</h2>
+      <p>Every verdict comes with the record it was compared against, so you can confirm it in one click.</p>
+    </div>
+    <ol class="steps">
+      <li class="step reveal">
+        <span class="step-num">1</span>
+        <h3>Read the list</h3>
+        <p>Splits the text into references and pulls out authors, title, journal, year, volume, pages, DOI and PMID. Handles numbered lists, Markdown and identifiers on their own line.</p>
+      </li>
+      <li class="step reveal">
+        <span class="step-num">2</span>
+        <h3>Find the record</h3>
+        <p>Looks up each reference by DOI, PMID and title in PubMed, Crossref and Europe PMC, then checks the match against the retraction record.</p>
+      </li>
+      <li class="step reveal">
+        <span class="step-num">3</span>
+        <h3>Compare and explain</h3>
+        <p>Compares the citation field by field with the record and returns a verdict, a confidence score, the fields that differ and links to the record.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="results-guide" class="guide wrap" aria-labelledby="guide-title">
+    <div class="section-head reveal">
+      <h2 id="guide-title">What the verdicts mean</h2>
+    </div>
+    <dl class="reveal">
       <div><dt><span class="pill v-verified">Verified</span></dt><dd>Found, and the title, authors, journal, year and identifiers match the record.</dd></div>
       <div><dt><span class="pill v-wrong_metadata">Wrong details</span></dt><dd>The paper exists, but part of the citation differs from the record, such as the year, journal, first page or DOI.</dd></div>
       <div><dt><span class="pill v-not_found">Not found</span></dt><dd>No matching record in PubMed, Crossref or Europe PMC. The reference may be invented, or too incomplete to match.</dd></div>
       <div><dt><span class="pill v-retracted">Retracted</span></dt><dd>The paper was found and has been retracted. Read the retraction notice before citing it.</dd></div>
       <div><dt><span class="pill v-needs_review">Check by hand</span></dt><dd>A likely match was found, but not with enough confidence to decide either way.</dd></div>
     </dl>
-    <p class="evidence-note">On a test set of 763 references with planted errors, RefSentinel flagged 98.9% of the flawed references and warned about 6.3% of the correct ones. <a href="https://github.com/SunnyKK007/citeproof#results">Full evaluation</a></p>
   </section>
 </main>
 
 <footer class="foot">
-  <div class="wrap">
-    <p id="service-status">Checking service status...</p>
-    <p>Results are evidence for a reviewer, not a final judgement. Metadata from NLM PubMed, Crossref and Europe PMC; retraction data from the Retraction Watch database via Crossref.</p>
-    <p>Open source under the MIT licence. Install the command-line tool with <code>pip install refsentinel</code>.</p>
+  <div class="wrap foot-inner">
+    <div>
+      <p class="brand-text">Ref<span>Sentinel</span></p>
+      <p>Results are evidence for a reviewer, not a final judgement.</p>
+    </div>
+    <div>
+      <p>Metadata from NLM PubMed, Crossref and Europe PMC. Retraction data from the Retraction Watch database via Crossref.</p>
+      <p>MIT licence. Command line, REST API and MCP server: <code>pip install refsentinel</code></p>
+    </div>
   </div>
 </footer>
 <script src="/static/app.js"></script>

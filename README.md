@@ -2,7 +2,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/refsentinel)](https://pypi.org/project/refsentinel/) [![CI](https://github.com/SunnyKK007/citeproof/actions/workflows/ci.yml/badge.svg)](https://github.com/SunnyKK007/citeproof/actions/workflows/ci.yml) [![Docker](https://github.com/SunnyKK007/citeproof/actions/workflows/docker.yml/badge.svg)](https://github.com/SunnyKK007/citeproof/actions/workflows/docker.yml) [![Pipeline](https://github.com/SunnyKK007/citeproof/actions/workflows/pipeline.yml/badge.svg)](https://github.com/SunnyKK007/citeproof/actions/workflows/pipeline.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Check biomedical citations before a reviewer does.** Paste a reference list or upload a paper, and RefSentinel checks every reference against PubMed, Crossref and Europe PMC. It tells you which papers are real, which have wrong details, which it cannot find anywhere, and which have been retracted, and it shows the evidence for each verdict.
+**Check biomedical citations before a reviewer does.** Paste a reference list, upload a paper or drop in your BibTeX file, and RefSentinel checks every reference against PubMed, Crossref and Europe PMC. It tells you which papers are real, which have wrong details, which it cannot find anywhere, and which have been retracted, and it shows the evidence for each verdict.
 
 <p align="center">
   <img src="docs/assets/how-it-works.svg" alt="Four references go in. RefSentinel parses each one, looks it up in PubMed, Crossref, Europe PMC and a retraction index, compares every field, and returns verified, wrong details, not found or retracted." width="100%">
@@ -83,6 +83,7 @@ The package is published as `refsentinel` because the name `refsentinel` on PyPI
 
 ```bash
 refsentinel refs.txt              # one reference per line or numbered list
+refsentinel paper.bib             # a BibTeX file from Overleaf, Zotero or Mendeley
 cat refs.txt | refsentinel        # or pipe it in
 refsentinel --json refs.txt       # machine-readable output
 ```
@@ -319,7 +320,7 @@ A v2 verifier adds HealthVer training data and LLM-made hard negatives (claims d
 
 `uvicorn refsentinel.api:app` serves a web page at `/` with two tabs:
 
-- **Reference list:** paste references, or upload a paper as PDF, Word .docx or text (up to 10 MB). RefSentinel finds the last "References" or "Bibliography" heading, stops at an appendix or acknowledgements, numbers the references for you to review, then checks them and shows a verdict and field differences for each.
+- **Reference list:** paste references or BibTeX entries, or upload a paper as PDF, Word .docx, BibTeX .bib or text (up to 10 MB). BibTeX entries are turned into one reference each, with their DOI and PMID kept. RefSentinel finds the last "References" or "Bibliography" heading, stops at an appendix or acknowledgements, numbers the references for you to review, then checks them and shows a verdict and field differences for each.
 - **Claim support:** a claim plus a reference or PMID, checked against the abstract or open-access full text.
 
 The page is plain HTML and JavaScript, has light and dark themes, writes all upstream text with `textContent`, and is served with a strict Content-Security-Policy.
@@ -335,7 +336,7 @@ curl -s localhost:8000/v1/check -H 'content-type: application/json' \
 | Endpoint | Purpose |
 |---|---|
 | `POST /v1/check` | Check a reference list |
-| `POST /v1/extract` | Send a PDF, .docx or text file as the raw body (up to 10 MB); returns its reference list, numbered |
+| `POST /v1/extract` | Send a PDF, .docx, .bib or text file as the raw body (up to 10 MB); returns its reference list, numbered |
 | `POST /v1/claim` | Check one claim against its cited paper (503 if no verifier is installed) |
 | `GET /v1/status` | Version, retraction index date, whether the verifier and LLM reviewer are on |
 | `GET /v1/metrics` | Request counts, latency p50 and p95, verdict counts, upstream failures |
@@ -396,6 +397,7 @@ src/refsentinel/
   sources/            PubMed, Crossref, Europe PMC, DOI Handle System, open-access full text
   retractions.py      offline retraction index lookups
   extract.py          pull the reference section out of PDF, Word and text files
+  bibtex.py           turn BibTeX entries into reference lines
   http.py             shared HTTP client: per-source rate limits, SQLite cache, retries
   cli.py, api.py      command line, REST API and web app
   mcp_server.py       MCP server

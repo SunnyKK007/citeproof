@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from urllib.parse import unquote
 
+from .bibtex import bibtex_references, looks_like_bibtex
 from .models import ParsedReference
 
 # allow < > ( ) inside DOIs (SICI DOIs); trailing junk is trimmed in _clean_doi.
@@ -230,6 +231,8 @@ def _tables_to_lines(lines: list[str]) -> list[str]:
 
 
 def split_references(text: str) -> list[str]:
+    if looks_like_bibtex(text):  # a .bib file or pasted BibTeX entries
+        return bibtex_references(text)
     lines = [ln.rstrip() for ln in text.splitlines()]
     if any(_TABLE_SEP_RE.match(ln) for ln in lines):
         lines = _tables_to_lines(lines)

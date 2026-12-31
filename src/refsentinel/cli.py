@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("file", nargs="?", help="text file with references (default: stdin)")
+    p.add_argument("file", nargs="?", help="text or .bib file with references (default: stdin)")
     p.add_argument("--json", action="store_true", help="print machine-readable JSON")
     args = p.parse_args(argv)
     try:

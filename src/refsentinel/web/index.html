@@ -144,7 +144,7 @@
   <section id="checker" class="checker wrap" aria-labelledby="checker-title">
     <div class="section-head reveal">
       <h2 id="checker-title">Check your references</h2>
-      <p>Paste up to 100 references in any common style, or upload the paper and review the extracted list first.</p>
+      <p>Paste up to 100 references in any common style, or upload the paper or your .bib file and review the extracted list first.</p>
     </div>
 
     <div class="panel reveal">
@@ -156,18 +156,18 @@
       <section id="panel-refs" role="tabpanel" aria-labelledby="tab-refs">
         <form id="refs-form">
           <label for="refs-text" class="field-label">References</label>
-          <p class="hint" id="refs-hint">APA, Vancouver, Nature or text copied from a chat assistant, one reference per line or numbered.</p>
+          <p class="hint" id="refs-hint">APA, Vancouver, Nature, BibTeX entries or text copied from a chat assistant, one reference per line or numbered.</p>
           <textarea id="refs-text" rows="9" spellcheck="false" aria-describedby="refs-hint" placeholder="1. Knowler WC, Barrett-Connor E, Fowler SE, et al. Reduction in the incidence of type 2 diabetes with lifestyle intervention or metformin. N Engl J Med. 2002;346(6):393-403."></textarea>
           <div class="actions">
             <button type="submit" class="btn primary" id="refs-go">Check references</button>
             <label class="btn secondary upload">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
               Upload a paper
-              <input type="file" id="refs-file" aria-describedby="upload-hint" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+              <input type="file" id="refs-file" aria-describedby="upload-hint" accept=".pdf,.docx,.bib,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
             </label>
             <button type="button" class="btn ghost" id="refs-example">Load an example</button>
           </div>
-          <p class="hint" id="upload-hint">PDF, Word (.docx) or plain text, up to 10 MB. RefSentinel finds the reference section and puts it in the box above.</p>
+          <p class="hint" id="upload-hint">PDF, Word (.docx), BibTeX (.bib) or plain text, up to 10 MB. RefSentinel finds the references and puts them in the box above.</p>
           <p class="status" id="refs-status" role="status" aria-live="polite"></p>
         </form>
       </section>

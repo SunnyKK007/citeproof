@@ -23,7 +23,7 @@ same answer is counted once.
 
 | Model | verified | wrong_metadata | not_found | retracted | needs_review |
 |---|---|---|---|---|---|
-| kaggle-ollama:gpt-oss-20b | 0.9% [0.5-1.9] (7/740) | 10.5% [8.5-13.0] (78/740) | 70.0% [66.6-73.2] (518/740) | 0.0% [0.0-0.5] (0/740) | 18.5% [15.9-21.5] (137/740) |
+| kaggle-ollama:gpt-oss-20b | 0.9% [0.5-1.9] (7/740) | 10.5% [8.5-13.0] (78/740) | 70.1% [66.7-73.3] (519/740) | 0.0% [0.0-0.5] (0/740) | 18.4% [15.8-21.3] (136/740) |
 
 ## Paired comparisons (answer has a not-found reference)
 

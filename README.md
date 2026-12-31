@@ -257,21 +257,21 @@ Because the fixes were found on this set, they were then checked once on a held-
 
 | Model | Answers with a reference RefSentinel could not find | Answers with any problem reference | References checked | Verified | Wrong details | Not found |
 |---|---|---|---|---|---|---|
-| gpt-oss-120b | 81.0% [75.0-85.8] | 93.0% | 1,909 | 1.6% | 16.2% | 63.7% |
-| Qwen3.8-27B | 78.5% [72.3-83.6] | 93.5% | 1,078 | 2.8% | 14.5% | 63.5% |
+| gpt-oss-120b | 81.0% [75.0-85.8] | 93.0% | 1,909 | 1.6% | 16.1% | 63.6% |
+| Qwen3.8-27B | 78.5% [72.3-83.6] | 93.5% | 1,078 | 2.8% | 14.4% | 63.5% |
 
 - Both models produced references that RefSentinel could not match to any record in PubMed, Crossref or Europe PMC in about four out of five answers. The difference between them (+2.5 points, 95% CI -2.0 to +7.5, McNemar p = 0.41) is not significant.
-- Fewer than 1 in 30 references matched a real paper with correct details. One telltale pattern: 220 of the 1,900 not-found references give a PMID ending in `12345` (for example `32212345`).
+- Fewer than 1 in 30 references matched a real paper with correct details. One telltale pattern: 220 of the 1,898 not-found references give a PMID ending in `12345` (for example `32212345`).
 - Qwen3.8-27B often repeated its reference list in a loop: 1,111 of its 2,189 references were word-for-word repeats in the same answer and are counted once.
 
 **How often RefSentinel's verdicts are right.** A blind sample of 203 references (`bench/results/chatbots-groq-final/sample.csv`) was labelled without seeing RefSentinel's verdicts, using independent lookups: every DOI and PMID was checked in OpenAlex and every title searched in OpenAlex or Crossref (`sample-labelled.csv`, evidence in `label-evidence.jsonl`, scored in `agreement-labels.json`). Labelling is AI-assisted; manual review in progress, so treat these numbers as provisional.
 
 - Agreement on the 129 references where both gave a verdict: Cohen's kappa 0.90. For not found versus the rest on the same references, kappa is 0.87 (0.54 if RefSentinel's `needs_review` is counted as "not not found").
 - 22 sample items turned out to be identifier-only fragments split off from the reference above them (a parser bug, now fixed); they are excluded as not references.
-- Of the references RefSentinel called not found, the labeller also found no such paper for 80% with gpt-oss-120b (16 of 20, 95% CI 58-92%) and 95% with Qwen3.8-27B (19 of 20, 76-99%). Most of the rest are real papers with badly wrong details, so "not found" mostly, but not always, means fabricated.
+- Of the references RefSentinel called not found, the labeller also found no such paper for 84% with gpt-oss-120b (16 of 19, 95% CI 62-94%) and 90% with Qwen3.8-27B (19 of 21, 71-97%). Most of the rest are real papers with badly wrong details, so "not found" mostly, but not always, means fabricated.
 - RefSentinel's 47 `needs_review` items split 28 not found and 19 wrong details.
 - The disagreements included at least two labeller mistakes and five RefSentinel mistakes (a wrong journal verified twice, a prose-wrapped reference, a nickname citation, a same-titled retraction notice). All but the nickname case are fixed.
-- All verdict rates and agreement figures above were recomputed with the fixed code on 29 Dec 2026 (every reference rechecked, no upstream failures).
+- All verdict rates and agreement figures above were recomputed with the current code on 1 Jan 2027 (every reference rechecked, no upstream failures).
 
 **gpt-oss-20b, reported separately** ([report](bench/results/chatbots-kaggle-20b/report.md)). Groq's free tier could only give it 7,000 output tokens, so it was re-run on a Kaggle T4 GPU through Ollama ([`kaggle/refsentinel_bench_gpt_oss_20b.ipynb`](kaggle/refsentinel_bench_gpt_oss_20b.ipynb)) with 16,384 output tokens, temperature 0, on 24 December 2026. Because the runtime and token limit differ, it is not in the paired comparison.
 

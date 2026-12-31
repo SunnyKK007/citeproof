@@ -67,14 +67,27 @@ async function postJSON(path, body) {
 
 // ---------------------------------------------------------------- tabs
 
-function selectTab(name) {
-  for (const t of ["refs", "claim"]) {
-    $(`tab-${t}`).setAttribute("aria-selected", String(t === name));
+const TABS = ["refs", "claim"];
+
+function selectTab(name, focus = false) {
+  for (const t of TABS) {
+    const tab = $(`tab-${t}`);
+    tab.setAttribute("aria-selected", String(t === name));
+    tab.tabIndex = t === name ? 0 : -1;
     $(`panel-${t}`).hidden = t !== name;
+    $(`${t}-results`).hidden = t !== name;
   }
+  if (focus) $(`tab-${name}`).focus();
 }
-$("tab-refs").addEventListener("click", () => selectTab("refs"));
-$("tab-claim").addEventListener("click", () => selectTab("claim"));
+for (const t of TABS) {
+  const tab = $(`tab-${t}`);
+  tab.addEventListener("click", () => selectTab(t));
+  tab.addEventListener("keydown", (ev) => {  // WAI-ARIA tabs: arrow keys move between tabs
+    if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+    ev.preventDefault();
+    selectTab(TABS[(TABS.indexOf(t) + 1) % TABS.length], true);
+  });
+}
 
 // ---------------------------------------------------------------- references
 

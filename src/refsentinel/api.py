@@ -118,7 +118,14 @@ class CheckRequest(BaseModel):
 
 
 WEB = resources.files("refsentinel").joinpath("web")
-_STATIC = {"app.js": "text/javascript", "app.css": "text/css"}
+_STATIC = {
+    "app.js": "text/javascript",
+    "theme.js": "text/javascript",
+    "app.css": "text/css",
+    "outfit-600.woff2": "font/woff2",
+    "outfit-700.woff2": "font/woff2",
+    "source-sans-3.woff2": "font/woff2",
+}
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -130,7 +137,14 @@ async def index() -> HTMLResponse:
 async def static(name: str) -> Response:
     if name not in _STATIC:  # fixed allow-list: no path from the request reaches the disk
         raise HTTPException(404)
-    return Response(WEB.joinpath(name).read_text(), media_type=_STATIC[name])
+    media = _STATIC[name]
+    if media.startswith("font/"):  # fonts never change between releases
+        return Response(
+            WEB.joinpath(name).read_bytes(),
+            media_type=media,
+            headers={"cache-control": "public, max-age=604800"},
+        )
+    return Response(WEB.joinpath(name).read_text(), media_type=media)
 
 
 @app.get("/healthz")

@@ -20,6 +20,10 @@ def test_index_and_static_assets_with_security_headers() -> None:
         assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
         assert "innerHTML" not in js.text.replace("never innerHTML", "")
         assert c.get("/static/app.css").status_code == 200
+        assert c.get("/static/theme.js").status_code == 200
+        font = c.get("/static/source-sans-3.woff2")
+        assert font.status_code == 200 and font.headers["content-type"] == "font/woff2"
+        assert font.content[:4] == b"wOF2"  # served as bytes, not decoded text
 
 
 @pytest.mark.parametrize("name", ["index.html", "..%2Fapi.py", "secret.txt"])

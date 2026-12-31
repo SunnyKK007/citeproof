@@ -26,22 +26,22 @@
   <text class="sub" x="28" y="60">Built from real PubMed records, with planted errors and retracted papers</text>
 
   <text class="lab" x="28" y="100">Flawed references flagged (higher is better)</text>
-  <rect class="track" x="28" y="110" width="360" height="16" rx="8"/><rect class="bar g" x="28" y="110" width="356" height="16" rx="8"/>
-  <text class="val" x="400" y="123">98.9%</text>
+  <rect class="track" x="28" y="110" width="360" height="16" rx="8"/><rect class="bar g" x="28" y="110" width="358" height="16" rx="8"/>
+  <text class="val" x="400" y="123">99.4%</text>
 
   <text class="lab" x="28" y="158">Retracted papers flagged (higher is better)</text>
   <rect class="track" x="28" y="168" width="360" height="16" rx="8"/><rect class="bar g" x="28" y="168" width="360" height="16" rx="8" style="animation-delay:.15s"/>
   <text class="val" x="400" y="181">100%</text>
 
   <text class="lab" x="28" y="216">Correct references wrongly warned about (lower is better)</text>
-  <rect class="track" x="28" y="226" width="360" height="16" rx="8"/><rect class="bar lo" x="28" y="226" width="23" height="16" rx="8" style="animation-delay:.3s"/>
-  <text class="val" x="400" y="239">6.3%</text>
+  <rect class="track" x="28" y="226" width="360" height="16" rx="8"/><rect class="bar lo" x="28" y="226" width="12" height="16" rx="6" style="animation-delay:.3s"/>
+  <text class="val" x="400" y="239">3.3%</text>
 
   <text class="lab" x="28" y="274">Real papers reported as not found (lower is better)</text>
   <rect class="track" x="28" y="284" width="360" height="16" rx="8"/><rect class="bar lo" x="28" y="284" width="3" height="16" rx="1.5" style="animation-delay:.45s"/>
   <text class="val" x="400" y="297">0.7%</text>
 
-  <text class="sub" x="28" y="340">Exact 4-class accuracy 85.3%. Full report: bench/results/g1.md</text>
+  <text class="sub" x="28" y="340">Exact 4-class accuracy 86.6%. Full report: bench/results/g1.md</text>
 
   <line class="sep" x1="480" y1="28" x2="480" y2="352"/>
 

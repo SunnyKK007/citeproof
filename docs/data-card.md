@@ -63,13 +63,13 @@ Counted from `data/gold/g1.jsonl` (763 lines, 400 distinct PMIDs):
 
 ### Results on this set
 
-From `bench/results/g1.md`: problem detection recall 98.9% [97.5-99.5], false alarms on correct references 6.3% [4.1-9.7], false "not found" 0.7% [0.2-2.4], retraction recall 100.0% [96.3-100.0], strict 4-class accuracy 85.3% [82.6-87.7] (95% Wilson intervals).
+From `bench/results/g1.md`: problem detection recall 99.4% [98.1-99.8], false alarms on correct references 3.3% [1.8-6.0], false "not found" 0.7% [0.2-2.4], retraction recall 100.0% [96.3-100.0], strict 4-class accuracy 86.6% [84.0-88.9] (95% Wilson intervals; run of 1 Jan 2027 with the HTTP cache off).
 
 ### G1 chatbot held-out set
 
 - Counted from `data/gold/g1_chatbot_heldout.jsonl`: 159 references, all in chatbot style; 72 exact, 34 minor, 53 major, no retracted papers. 72 distinct PMIDs, none shared with `g1.jsonl` (counted).
 - Purpose: G1 exposed parser and resolver bugs in chatbot-style references. The fixes were found on G1, so they were checked once on this separate set (`README.md`).
-- Results (`bench/results/g1-chatbot-heldout.md`): detection 98.9% [93.8-99.8], false alarms 2.8% [0.8-9.6], false "not found" 0.0% [0.0-5.1], strict accuracy 83.6% [77.1-88.6]. One reference hit an upstream failure.
+- Results (`bench/results/g1-chatbot-heldout.md`): detection 100.0% [95.8-100.0], false alarms 0.0% [0.0-5.1], false "not found" 0.0% [0.0-5.1], strict accuracy 85.5% [79.2-90.2] (run of 1 Jan 2027). One reference hit an upstream failure.
 - Build command: `python -m refsentinel.bench build --n 300 --retracted 100 --per-topic 30 --seed 8 --style chatbot --exclude data/gold/g1.jsonl --out data/gold/g1_chatbot_heldout.jsonl`. `--style` keeps only chatbot-style references and `--exclude` drops every paper already in G1. As with G1, PubMed ranking drift means a rebuild today may differ.
 
 ### Licence and redistribution

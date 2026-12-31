@@ -6,23 +6,23 @@
 
 | Metric | Value |
 |---|---|
-| Problem detection recall (any warning on a flawed reference) | 98.9% [93.8-99.8] |
-| Problem detection precision | 97.7% |
-| False alarm rate on correct references | 2.8% [0.8-9.6] |
+| Problem detection recall (any warning on a flawed reference) | 100.0% [95.8-100.0] |
+| Problem detection precision | 100.0% |
+| False alarm rate on correct references | 0.0% [0.0-5.1] |
 | False "not found" on real papers | 0.0% [0.0-5.1] |
 | Retraction recall | n/a (no retracted papers in this set) |
-| Strict 4-class accuracy ("check by hand" counts as wrong) | 83.6% [77.1-88.6] |
-| Strict macro-F1 | 0.865 |
+| Strict 4-class accuracy ("check by hand" counts as wrong) | 85.5% [79.2-90.2] |
+| Strict macro-F1 | 0.885 |
 | "Check by hand" rate | 11.3% |
-| Latency p50 / p95 (s, with cache warm-up effects) | 4.8 / 62.3 |
+| Latency p50 / p95 (s, with cache warm-up effects) | 11.1 / 15.1 |
 | References with an upstream failure | 1 |
 
 ## Per class
 
 | Class | Precision | Recall | F1 | Support |
 |---|---|---|---|---|
-| exact | 0.986 | 0.972 | 0.979 | 72 |
-| minor | 0.825 | 0.971 | 0.892 | 34 |
+| exact | 1.000 | 1.000 | 1.000 | 72 |
+| minor | 0.872 | 1.000 | 0.932 | 34 |
 | major | 1.000 | 0.566 | 0.723 | 53 |
 | retracted | 0.000 | 0.000 | 0.000 | 0 |
 
@@ -30,8 +30,8 @@
 
 | gold \ pred | exact | minor | major | retracted | abstain |
 |---|---|---|---|---|---|
-| exact | 70 | 2 | 0 | 0 | 0 |
-| minor | 1 | 33 | 0 | 0 | 0 |
+| exact | 72 | 0 | 0 | 0 | 0 |
+| minor | 0 | 34 | 0 | 0 | 0 |
 | major | 0 | 5 | 30 | 0 | 18 |
 | retracted | 0 | 0 | 0 | 0 | 0 |
 
@@ -45,7 +45,7 @@
 | major:title_edit | 100.0% | 13 |
 | minor:author_order | 100.0% | 3 |
 | minor:doi_typo | 100.0% | 11 |
-| minor:page | 80.0% | 5 |
+| minor:page | 100.0% | 5 |
 | minor:volume | 100.0% | 7 |
 | minor:year | 100.0% | 8 |
 
@@ -53,4 +53,4 @@
 
 | Style | Verified |
 |---|---|
-| chatbot | 97.2% |
+| chatbot | 100.0% |

@@ -216,14 +216,14 @@ The checker reads the index from `~/.cache/refsentinel/retractions.sqlite` (or `
 ## Results
 
 <p align="center">
-  <img src="docs/assets/results.svg" alt="Reference checker on 763 test references: 98.9% of flawed references flagged, 100% of retracted papers flagged, 6.3% false alarms, 0.7% of real papers reported not found. Chatbot answers citing a paper RefSentinel could not find: gpt-oss-120b 81.0%, Qwen3.8-27B 78.5%, gpt-oss-20b 81.7% of the answers it wrote." width="100%">
+  <img src="docs/assets/results.svg" alt="Reference checker on 763 test references: 99.4% of flawed references flagged, 100% of retracted papers flagged, 3.3% false alarms, 0.7% of real papers reported not found. Chatbot answers citing a paper RefSentinel could not find: gpt-oss-120b 81.0%, Qwen3.8-27B 78.5%, gpt-oss-20b 81.7% of the answers it wrote." width="100%">
 </p>
 
 Every number here comes from a script in `src/refsentinel/bench/` and a report in `bench/results/`. The gold sets are in `data/gold/`. 95% Wilson intervals are in brackets.
 
 | Benchmark | What it measures | Headline |
 |---|---|---|
-| [G1](#g1-reference-resolver) | Reference checking on 763 references with planted errors | 98.9% of flawed references flagged, 6.3% false alarms |
+| [G1](#g1-reference-resolver) | Reference checking on 763 references with planted errors | 99.4% of flawed references flagged, 3.3% false alarms |
 | [Chatbot benchmark](#chatbot-citation-benchmark) | How often chatbots cite papers that cannot be found | About 4 in 5 answers; RefSentinel agrees with blind labels at kappa 0.90 |
 | [G4](#g4-prompt-injection-guardrails) | Prompt-injection guardrails and bad input | All attacks blocked, 0 false alarms on 78,380 real sentences |
 | [G2](#g2-claim-verifier-on-public-datasets) | Claim verifier on public datasets | Macro-F1 0.488 on Citation-Integrity, 0.613 on SciFact |
@@ -235,17 +235,17 @@ Every number here comes from a script in `src/refsentinel/bench/` and a report i
 
 | Metric | Value |
 |---|---|
-| Flawed references that got a warning | 98.9% [97.5-99.5] |
-| Correct references wrongly warned about | 6.3% [4.1-9.7] |
+| Flawed references that got a warning | 99.4% [98.1-99.8] |
+| Correct references wrongly warned about | 3.3% [1.8-6.0] |
 | Real papers reported as "not found" | 0.7% [0.2-2.4] |
 | Retracted papers flagged | 100.0% [96.3-100.0] |
-| Exact 4-class accuracy ("check by hand" counted as wrong) | 85.3% [82.6-87.7] |
+| Exact 4-class accuracy ("check by hand" counted as wrong) | 86.6% [84.0-88.9] |
 
-Every invented paper, hijacked DOI, chimera and edited title was flagged. Correct references were verified at 89-97% depending on style; the rest are mostly "check by hand", not wrong verdicts. These numbers are from a rerun on 28 Dec 2026, after the fixes for prose-wrapped references, journal names and same-titled retraction notices; the earlier run had 8.0% false alarms, 1.3% false "not found" and 84.5% exact accuracy.
+Every invented paper, hijacked DOI, chimera and edited title was flagged. Correct references were verified at 95-99% depending on style; the rest are mostly "check by hand", not wrong verdicts. These numbers are from a run on 1 Jan 2027 with the HTTP cache switched off (median 9.3 s per reference, 95th percentile 15.9 s), after fixes for supplement volumes ("11 Suppl 2"), surnames that are also name particles ("Di") and page numbers missing from a Crossref record. The 28 Dec 2026 run had 6.3% false alarms, 98.9% detection and 85.3% exact accuracy; the run before that had 8.0% false alarms and 1.3% false "not found".
 
 **What the chatbot style found.** Adding chatbot-style references exposed three parser bugs and a resolver gap. Fixing them raised correct chatbot-style references verified from 48.0% to 97.3% and retracted papers flagged from 87.0% to 100%.
 
-Because the fixes were found on this set, they were then checked once on a held-out set built with a different random seed from different papers ([report](bench/results/g1-chatbot-heldout.md); 159 chatbot-style references, no retracted papers): 97.2% of correct references verified, 98.9% [93.8-99.8] of flawed ones flagged, 2.8% [0.8-9.6] false alarms.
+Because the fixes were found on this set, they were then checked once on a held-out set built with a different random seed from different papers ([report](bench/results/g1-chatbot-heldout.md); 159 chatbot-style references, no retracted papers): 100% of correct references verified, 100% [95.8-100.0] of flawed ones flagged, 0.0% [0.0-5.1] false alarms (before the 1 Jan 2027 fixes: 97.2%, 98.9% and 2.8%).
 
 **Regression gate in CI.** Every fifth G1 reference (153) is replayed on each push from recorded API responses (`data/gold/g1-replay.json.gz`, bibliographic metadata only, no abstracts), with the network switched off. The build fails if detection, false alarms, false "not found", retraction recall or exact accuracy moves more than one point the wrong way from `data/gold/g1-replay-baseline.json`. Switching off the title-swap check, for example, fails it on detection recall.
 

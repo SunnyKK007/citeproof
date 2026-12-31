@@ -201,10 +201,10 @@ model or RefSentinel's verdict.
   in a separate group or state the difference next to every comparison. Consumer chat apps
   (with browsing, memory and system prompts) can behave differently from the raw API.
 - **RefSentinel's own error rates bound what can be claimed.** On the G1 benchmark
-  (`bench/results/g1.md`, 763 references) RefSentinel flagged 98.9% [97.5-99.5] of flawed
+  (`bench/results/g1.md`, 763 references) RefSentinel flagged 99.4% [98.1-99.8] of flawed
   references and every invented reference, but returned a false `not_found` on 0.7%
-  [0.2-2.4] of real papers, put 6.3% [4.1-9.7] of correct references under some warning,
-  and abstained (`needs_review`) on 78 of 221 major-error references, so not every
+  [0.2-2.4] of real papers, put 3.3% [1.8-6.0] of correct references under some warning,
+  and abstained (`needs_review`) on 79 of 221 major-error references, so not every
   fabricated reference ends up as `not_found`. On the held-out chatbot-style set
   (`bench/results/g1-chatbot-heldout.md`, 159 references) false `not_found` was 0.0%
   [0.0-5.1]. Those sets were constructed, not drawn from these answers, so the human sample

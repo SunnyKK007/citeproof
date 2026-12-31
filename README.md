@@ -370,6 +370,10 @@ Claude Desktop (`claude_desktop_config.json`):
 }
 ```
 
+### Free hosting on Render
+
+[`render.yaml`](render.yaml) deploys the web app and REST API on Render's free plan, with no Docker and no card: on render.com choose **New**, then **Blueprint**, and pick this repository. The free instance sleeps after 15 idle minutes, so the first visit after that takes about a minute. It skips the claim verifier (torch does not fit in 512 MB), so the claim tab says it is unavailable; reference checking, uploads and the retraction index all work.
+
 ### Docker and Hugging Face Spaces
 
 Docker image with CPU-only torch, running as a non-root user on port 7860:

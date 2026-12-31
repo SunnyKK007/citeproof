@@ -1,0 +1,22 @@
+# Render Blueprint: the web app and REST API on Render's free plan (no Docker, no card).
+# Free instances sleep after 15 idle minutes; the first request after that takes about a minute.
+# The claim verifier is not installed here (torch does not fit the free 512 MB instance), so the
+# claim tab reports it as unavailable; reference checking works fully.
+services:
+  - type: web
+    name: refsentinel
+    runtime: python
+    plan: free
+    autoDeploy: false
+    buildCommand: pip install ".[api]"
+    startCommand: >-
+      refsentinel-pipeline fetch-index || echo "no retraction index; live sources only";
+      exec uvicorn refsentinel.api:app --host 0.0.0.0 --port $PORT --proxy-headers
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: NCBI_API_KEY  # optional: raises the PubMed limit from 3 to 10 requests a second
+        sync: false
+      - key: REFSENTINEL_MAILTO  # optional: Crossref polite pool; use a real address
+        sync: false

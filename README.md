@@ -4,6 +4,8 @@
 
 **Check biomedical citations before a reviewer does.** Paste a reference list, upload a paper or drop in your BibTeX file, and RefSentinel checks every reference against PubMed, Crossref and Europe PMC. It tells you which papers are real, which have wrong details, which it cannot find anywhere, and which have been retracted, and it shows the evidence for each verdict.
 
+**Try it live: [refsentinel.onrender.com](https://refsentinel.onrender.com)** (free hosting; the first visit after a quiet spell takes about a minute to wake up).
+
 <p align="center">
   <img src="docs/assets/how-it-works.svg" alt="Four references go in. RefSentinel parses each one, looks it up in PubMed, Crossref, Europe PMC and a retraction index, compares every field, and returns verified, wrong details, not found or retracted." width="100%">
 </p>
@@ -372,7 +374,7 @@ Claude Desktop (`claude_desktop_config.json`):
 
 ### Free hosting on Render
 
-[`render.yaml`](render.yaml) deploys the web app and REST API on Render's free plan, with no Docker and no card: on render.com choose **New**, then **Blueprint**, and pick this repository. The free instance sleeps after 15 idle minutes, so the first visit after that takes about a minute. It skips the claim verifier (torch does not fit in 512 MB), so the claim tab says it is unavailable; reference checking, uploads and the retraction index all work.
+[`render.yaml`](render.yaml) deploys the web app and REST API on Render's free plan, with no Docker and no card: on render.com choose **New**, then **Blueprint**, and pick this repository. The public demo at [refsentinel.onrender.com](https://refsentinel.onrender.com) runs this way. The free instance sleeps after 15 idle minutes, so the first visit after that takes about a minute. It skips the claim verifier (torch does not fit in 512 MB), so the claim tab says it is unavailable; reference checking, uploads and the retraction index all work.
 
 ### Docker and Hugging Face Spaces
 

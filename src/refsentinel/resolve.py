@@ -145,7 +145,7 @@ def title_word_swap(a: str | None, b: str | None) -> tuple[str, str] | None:
 
 def _surname_core(name: str) -> str:
     words = [w for w in _norm(name).split() if w not in _PARTICLES]
-    return " ".join(words)
+    return " ".join(words) or _norm(name)  # "Di", "Le": the particle is the whole surname
 
 
 def author_eq(cited: str | None, actual: str | None) -> bool:
@@ -154,6 +154,12 @@ def author_eq(cited: str | None, actual: str | None) -> bool:
     if not c or not a:
         return False
     return c == a or c.replace(" ", "") == a.replace(" ", "") or (c in a.split() or a in c.split())
+
+
+def _vol(v: str) -> str:
+    """'11 Suppl 2' and '52 Pt 1' are volume 11 and 52; sources write the part either way."""
+    m = re.match(r"\s*(\d+)", v)
+    return m.group(1).lstrip("0") if m else v.strip().lower()
 
 
 def _page(p: str) -> str:
@@ -178,7 +184,7 @@ def score(ref: ParsedReference, rec: PaperRecord) -> tuple[float, dict[str, floa
         gap = abs(ref.year - rec.year)
         parts["year"] = 1.0 if gap == 0 else 0.6 if gap == 1 else 0.0
     if ref.volume and rec.volume:
-        parts["volume"] = 1.0 if ref.volume == rec.volume else 0.0
+        parts["volume"] = 1.0 if _vol(ref.volume) == _vol(rec.volume) else 0.0
     if ref.first_page and rec.first_page:
         parts["page"] = 1.0 if _page(ref.first_page) == _page(rec.first_page) else 0.0
     id_hit = (ref.doi and ref.doi == rec.doi) or (ref.pmid and ref.pmid == rec.pmid)
@@ -208,7 +214,7 @@ def diffs(ref: ParsedReference, rec: PaperRecord, years: set[int] | None = None)
     years = (years or set()) | ({rec.year} if rec.year else set())
     if ref.year and years and ref.year not in years:
         out.append(FieldDiff(field="year", cited=str(ref.year), actual=str(rec.year)))
-    if ref.volume and rec.volume and ref.volume != rec.volume:
+    if ref.volume and rec.volume and _vol(ref.volume) != _vol(rec.volume):
         out.append(FieldDiff(field="volume", cited=ref.volume, actual=rec.volume))
     if ref.first_page and rec.first_page and _page(ref.first_page) != _page(rec.first_page):
         out.append(FieldDiff(field="first_page", cited=ref.first_page, actual=rec.first_page))
@@ -452,6 +458,10 @@ def _merge(best: PaperRecord, twins: list[PaperRecord]) -> PaperRecord:
             "doi": best.doi or next((t.doi for t in id_twins if t.doi), None),
             "pmid": best.pmid or next((t.pmid for t in id_twins if t.pmid), None),
             "pmcid": best.pmcid or next((t.pmcid for t in id_twins if t.pmcid), None),
+            # a Crossref record without pages would otherwise hide a wrong cited page
+            "volume": best.volume or next((t.volume for t in id_twins if t.volume), None),
+            "first_page": best.first_page
+            or next((t.first_page for t in id_twins if t.first_page), None),
             "is_retracted": any(t.is_retracted for t in twins),
             "notices": sorted({n for t in twins for n in t.notices}),
         }

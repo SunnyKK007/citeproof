@@ -46,6 +46,8 @@ NATURE_VOL_PAGE_RE = re.compile(
 CHICAGO_VOL_PAGE_RE = re.compile(rf"\b(\d+)(?:,\s*no\.\s*[\w-]+)?\s*\([^)]*\d{{4}}\)\s*:\s*{_PAGE}")
 # IEEE: vol. 39, no. 5, pp. 1234-1245
 IEEE_VOL_PAGE_RE = re.compile(rf"\bvol\.\s*(\d+)[^\"]{{0,30}}?\bpp?\.\s*{_PAGE}", re.IGNORECASE)
+# "11 Suppl 2, 9-17" or "52 Pt 1, 665": the part number is not the volume
+SUPPL_RE = re.compile(r"(\d)\s+(?:Suppl(?:ement)?|Pt)\.?(?:\s*[A-Za-z]?\d+)?\b")
 APA_YEAR_RE = re.compile(r"\(((?:18|19|20)\d{2})[a-z]?(?:,[^)]*)?\)")
 # \d{1,3} so a wrapped line starting "2021. Nature" is not a list marker; allow
 # "1.Smith", "[1]Smith", "1<TAB>Smith", and en/em-dash or other bullets.
@@ -524,7 +526,7 @@ def parse_reference(raw: str) -> ParsedReference:
     pmid_m = PMID_RE.search(raw) or PUBMED_URL_RE.search(raw)
     pmcid_m = PMCID_RE.search(raw)
     title = bold_title or _title(raw)
-    novol = _strip_ids(raw)
+    novol = SUPPL_RE.sub(r"\1", _strip_ids(raw))
     vp = (
         VOL_PAGE_RE.search(novol)
         or IEEE_VOL_PAGE_RE.search(novol)

@@ -206,3 +206,15 @@ def test_identifier_lines_stay_with_their_reference():
 def test_a_second_pmid_is_not_merged_into_a_reference_that_has_one():
     text = "1. Smith J. A trial of aspirin. N Engl J Med. 2001. PMID: 111111\n2. PMID: 222222\n"
     assert len(split_references(text)) == 2
+
+
+def test_supplement_and_part_numbers_are_not_the_volume():
+    cases = {
+        "Mathieu C. Vildagliptin. Diabetes Obes Metab 11 Suppl 2, 9-17 (2009).": ("11", "9"),
+        "Hersh W. (1998). Prediction. Stud Health Technol Inform, 52 Pt 1, 665-669.": ("52", "665"),
+        "Szucs TD. (1999). Influenza. PharmacoEconomics, 16 Suppl 1, 27-32.": ("16", "27"),
+        "Smith A. Title. J Foo. 2018;142(Suppl 2):S110-S115.": ("142", "S110"),
+    }
+    for raw, (vol, page) in cases.items():
+        p = parse_reference(raw)
+        assert (p.volume, p.first_page) == (vol, page), raw

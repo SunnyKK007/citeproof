@@ -376,7 +376,7 @@ Claude Desktop (`claude_desktop_config.json`):
 
 [`render.yaml`](render.yaml) deploys the web app and REST API on Render's free plan, with no Docker and no card: on render.com choose **New**, then **Blueprint**, and pick this repository. The public demo at [refsentinel.onrender.com](https://refsentinel.onrender.com) runs this way. The free instance sleeps after 15 idle minutes, so the first visit after that takes about a minute. It skips the claim verifier (torch does not fit in 512 MB), so the claim tab says it is unavailable; reference checking, uploads and the retraction index all work.
 
-### Docker and Hugging Face Spaces
+### Docker
 
 Docker image with CPU-only torch, running as a non-root user on port 7860:
 
@@ -385,7 +385,7 @@ docker build -t refsentinel .
 docker run --rm -p 7860:7860 -e REFSENTINEL_VERIFIER_REPO=<hub-model-repo> refsentinel
 ```
 
-On start the container downloads the verifier from the Hugging Face Hub if `REFSENTINEL_VERIFIER_REPO` is set, fetches the latest retraction index, then starts the server. Without a verifier the reference checker still works and the claim tab says it is unavailable. [`.github/workflows/docker.yml`](.github/workflows/docker.yml) builds the image and smoke-tests it on every push; [`.github/workflows/deploy-space.yml`](.github/workflows/deploy-space.yml) pushes it to a Hugging Face Space when run by hand (secrets `HF_TOKEN` and `HF_SPACE`).
+On start the container downloads the verifier from the Hugging Face Hub if `REFSENTINEL_VERIFIER_REPO` is set, fetches the latest retraction index, then starts the server. Without a verifier the reference checker still works and the claim tab says it is unavailable. [`.github/workflows/docker.yml`](.github/workflows/docker.yml) builds the image and smoke-tests it on every push.
 
 ## Monitoring
 

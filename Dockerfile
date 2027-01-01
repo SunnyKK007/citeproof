@@ -1,5 +1,5 @@
 # RefSentinel web app and API. One container: FastAPI serves the page, the REST API and the
-# claim verifier (CPU). Port 7860 is what Hugging Face Spaces expects; override with PORT.
+# claim verifier (CPU). Listens on port 7860; override with PORT.
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -18,7 +18,7 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN pip install ".[api,mcp,claims]"
 
-# Spaces run the container as uid 1000
+# Run as a non-root user
 RUN useradd --create-home --uid 1000 app
 COPY --chown=app:app docker/start.sh /app/start.sh
 USER app
